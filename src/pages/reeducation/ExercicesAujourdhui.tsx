@@ -1,431 +1,361 @@
-import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import {
-  Calendar,
-  Clock,
-  Target,
-  Award,
-  CheckCircle,
-  PlayCircle,
-  ChevronRight,
-  Bell
-} from 'lucide-react'
-import { reeducationService } from '@/services/api/reeducationService'
-import { useAuth } from '@/contexts/AuthContext'
-import Button from '@/components/common/Button'
-import { Card, CardContent, CardHeader } from '@/components/common/Card'
-import ProgressBar from '@/components/common/ProgressBar'
-import LoadingSpinner from '@/components/common/LoadingSpinner'
-import EmptyState from '@/components/common/EmptyState'
-import { toast } from 'react-hot-toast'
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { 
+  Play, CheckCircle, Clock, AlertCircle, Calendar, Target 
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+
+import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
+import { reeducationService } from '@/services/api/reeducationService';
+import { Card, CardContent, CardHeader } from '@/components/common/Card';
+import Button from '@/components/common/Button';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import EmptyState from '@/components/common/EmptyState';
+import Modal from '@/components/common/Modal';
+import VideoPlayer from '@/components/video/VideoPlayer';
+import ProgressBar from '@/components/common/ProgressBar';
+import { toast } from 'react-hot-toast';
 
 const ExercicesAujourdhui: React.FC = () => {
-  const { user } = useAuth()
-  const [completedExercises, setCompletedExercises] = useState<string[]>([])
+  const { user } = useAuth();
+  const { isPatient } = usePermissions();
+  const queryClient = useQueryClient();
+  const [selectedExercice, setSelectedExercice] = useState<any>(null);
+  const [showVideoModal, setShowVideoModal] = useState(false);
+  const [feedback, setFeedback] = useState({
+    niveauDouleur: 0,
+    niveauDifficulte: 0,
+    dureeMinutes: 0,
+    repetitions: 0,
+    commentaires: ''
+  });
 
-  const { data: exercicesAujourdhui, isLoading, refetch } = useQuery({
-    queryKey: ['exercicesAujourdhui', user?.id],
-    queryFn: () => reeducationService.getExercices({ page_size: 10 }),
-    enabled: !!user
-  })
+  // Récupérer les programmes attribués
+  const { data: attributions, isLoading: isLoadingAttributions } = useQuery({
+    queryKey: ['attributions', user?.id],
+    queryFn: () => reeducationService.getAttributions(),
+    enabled: !!user && isPatient()
+  });
 
-  const { data: progression } = useQuery({
-    queryKey: ['progressionAujourdhui', user?.id],
-    queryFn: () => reeducationService.getProgression(),
-    enabled: !!user
-  })
+  // Récupérer les exercices d'aujourd'hui
+  const { data: exercicesAujourdhui, isLoading: isLoadingExercices } = useQuery({
+    queryKey: ['exercices-aujourdhui', user?.id],
+    queryFn: async () => {
+      const today = format(new Date(), 'yyyy-MM-dd');
+      
+      // Dans un cas réel, on aurait un endpoint spécifique
+      // Pour l'instant, on simule avec les réalisations
+      const realisations = await reeducationService.getRealisations();
+      
+      // Filtrer les exercices non complétés aujourd'hui
+      const exercicesNonCompletes = realisations.filter(
+        (r: any) => !r.est_complete && r.date_realisation.startsWith(today)
+      );
+      
+      return exercicesNonCompletes;
+    },
+    enabled: !!user && isPatient()
+  });
 
-  const handleCompleteExercise = (exerciseId: string) => {
-    setCompletedExercises(prev => [...prev, exerciseId])
-    toast.success('Exercice marqué comme terminé !')
-    
-    setTimeout(() => {
-      refetch()
-    }, 1000)
-  }
+  // Mutation pour marquer comme complété
+  const markAsCompleteMutation = useMutation({
+    mutationFn: (realisationId: string) =>
+      reeducationService.updateRealisation(realisationId, {
+        est_complete: true,
+        ...feedback
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['exercices-aujourdhui'] });
+      queryClient.invalidateQueries({ queryKey: ['attributions'] });
+      toast.success('Exercice marqué comme complété !');
+      setShowVideoModal(false);
+      setFeedback({
+        niveauDouleur: 0,
+        niveauDifficulte: 0,
+        dureeMinutes: 0,
+        repetitions: 0,
+        commentaires: ''
+      });
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour');
+    }
+  });
 
-  const handleStartAll = () => {
-    toast.success('Session d\'exercices démarrée !')
-    // Ici, vous pourriez démarrer une session complète
-  }
+  const handleWatchVideo = (exercice: any) => {
+    setSelectedExercice(exercice);
+    setShowVideoModal(true);
+  };
+
+  const handleMarkAsComplete = () => {
+    if (!selectedExercice) return;
+    markAsCompleteMutation.mutate(selectedExercice.id);
+  };
+
+  const isLoading = isLoadingAttributions || isLoadingExercices;
 
   if (isLoading) {
-    return <LoadingSpinner fullScreen />
+    return <LoadingSpinner />;
   }
 
-  const exercices = exercicesAujourdhui?.results || []
-  const completedCount = completedExercises.length
-  const totalExercises = exercices.length
-  const completionPercentage = totalExercises > 0 ? Math.round((completedCount / totalExercises) * 100) : 0
+  if (!isPatient()) {
+    return (
+      <EmptyState
+        title="Accès réservé"
+        description="Cette page est réservée aux patients."
+        icon={<AlertCircle className="w-12 h-12" />}
+      />
+    );
+  }
 
-  const today = new Date().toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  })
+  const today = format(new Date(), 'EEEE d MMMM yyyy', { locale: fr });
+  const exercicesCount = exercicesAujourdhui?.length || 0;
+  const completedCount = exercicesAujourdhui?.filter((e: any) => e.est_complete)?.length || 0;
+  const progress = exercicesCount > 0 ? (completedCount / exercicesCount) * 100 : 0;
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center mb-2">
-            <Calendar className="w-6 h-6 text-primary-600 dark:text-primary-400 mr-3" />
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+    <div className="space-y-6">
+      {/* En-tête */}
+      <div className="bg-gradient-to-r from-primary-50 to-secondary-50 dark:from-primary-900/20 dark:to-secondary-900/20 rounded-xl p-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
               Exercices du jour
             </h1>
+            <div className="flex items-center space-x-4 text-gray-600 dark:text-gray-300">
+              <div className="flex items-center">
+                <Calendar className="w-4 h-4 mr-2" />
+                <span>{today}</span>
+              </div>
+              <div className="flex items-center">
+                <Target className="w-4 h-4 mr-2" />
+                <span>{completedCount}/{exercicesCount} exercices complétés</span>
+              </div>
+            </div>
           </div>
-          <p className="text-gray-600 dark:text-gray-400">
-            {today} • Programmez votre séance quotidienne
-          </p>
-        </div>
-        <div className="flex items-center space-x-3">
-          <Button variant="outline">
-            <Bell className="w-4 h-4 mr-2" />
-            Rappel
-          </Button>
-          <Button onClick={handleStartAll}>
-            <PlayCircle className="w-4 h-4 mr-2" />
-            Démarrer la séance
-          </Button>
+          <ProgressBar
+            value={progress}
+            label="Progression du jour"
+            showValue
+            size="lg"
+            color="success"
+          />
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-lg mr-4">
-                <Target className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+      {/* Liste des exercices */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {exercicesAujourdhui?.map((exercice: any) => (
+          <Card key={exercice.id} hoverable>
+            <CardHeader>
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white">
+                    {exercice.exercice_titre}
+                  </h3>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    Programme : {exercice.attribution_details?.programme_titre}
+                  </p>
+                </div>
+                {exercice.est_complete ? (
+                  <CheckCircle className="w-5 h-5 text-green-500" />
+                ) : (
+                  <Clock className="w-5 h-5 text-yellow-500" />
+                )}
               </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {totalExercises}
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Exercices aujourd'hui
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-lg mr-4">
-                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {completedCount}
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Terminés
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg mr-4">
-                <Clock className="w-6 h-6 text-yellow-600 dark:text-yellow-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {exercices.reduce((acc, ex) => acc + (ex.duree_estimee_minutes || 0), 0)} min
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Durée totale
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-purple-100 dark:bg-purple-900/30 rounded-lg mr-4">
-                <Award className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                  {completionPercentage}%
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  Complétion
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Progress bar */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="mb-4">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Progression de la journée
-              </span>
-              <span className="text-sm font-medium">{completionPercentage}%</span>
-            </div>
-            <ProgressBar
-              value={completionPercentage}
-              max={100}
-              color={completionPercentage === 100 ? 'success' : 'primary'}
-              animated={completionPercentage < 100}
-            />
-          </div>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            {completionPercentage === 100 
-              ? '🎉 Félicitations ! Vous avez terminé tous vos exercices aujourd\'hui.'
-              : `Continuez comme ça ! ${totalExercises - completedCount} exercice(s) restant(s).`
-            }
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Exercises list */}
-      {exercices.length > 0 ? (
-        <div className="space-y-6">
-          {exercices.map((exercice, index) => {
-            const isCompleted = completedExercises.includes(exercice.id)
+            </CardHeader>
             
-            return (
-              <Card key={exercice.id} className={isCompleted ? 'border-green-200 dark:border-green-800' : ''}>
-                <CardContent className="p-6">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="flex-1">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex items-start">
-                          <div className="flex-shrink-0 mr-4">
-                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                              isCompleted 
-                                ? 'bg-green-100 dark:bg-green-900/30' 
-                                : 'bg-primary-100 dark:bg-primary-900/30'
-                            }`}>
-                              <span className={`font-bold ${
-                                isCompleted 
-                                  ? 'text-green-600 dark:text-green-400' 
-                                  : 'text-primary-600 dark:text-primary-400'
-                              }`}>
-                                {index + 1}
-                              </span>
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex items-center mb-2">
-                              <h3 className="text-lg font-semibold text-gray-900 dark:text-white mr-3">
-                                {exercice.titre}
-                              </h3>
-                              {isCompleted && (
-                                <CheckCircle className="w-5 h-5 text-green-500" />
-                              )}
-                            </div>
-                            <p className="text-gray-600 dark:text-gray-400 mb-4">
-                              {exercice.description}
-                            </p>
-                            <div className="flex flex-wrap gap-4">
-                              <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
-                                <Clock className="w-4 h-4 mr-1" />
-                                {exercice.duree_estimee_minutes} minutes
-                              </div>
-                              <div className="flex items-center text-sm text-gray-500 dark:text-gray-400">
-                                <Target className="w-4 h-4 mr-1" />
-                                {exercice.type_exercice_display}
-                              </div>
-                              {exercice.programme_titre && (
-                                <div className="text-sm text-gray-500 dark:text-gray-400">
-                                  Programme : {exercice.programme_titre}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600 dark:text-gray-400">Durée estimée :</span>
+                  <span className="font-medium">{exercice.exercice_details?.duree_estimee_minutes} min</span>
+                </div>
+                
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600 dark:text-gray-400">Type :</span>
+                  <span className="font-medium">{exercice.exercice_details?.type_exercice_display}</span>
+                </div>
 
-                      {exercice.materiel_requis && exercice.materiel_requis.length > 0 && (
-                        <div className="mb-6">
-                          <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            Matériel nécessaire :
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {exercice.materiel_requis.map((item, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-1 text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 rounded"
-                              >
-                                {item}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                {exercice.exercice_details?.url_video && (
+                  <Button
+                    onClick={() => handleWatchVideo(exercice)}
+                    leftIcon={<Play className="w-4 h-4" />}
+                    className="w-full"
+                    disabled={exercice.est_complete}
+                  >
+                    {exercice.est_complete ? 'Déjà complété' : 'Voir la vidéo'}
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
 
-                      {exercice.precautions && (
-                        <div className="p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                          <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                            ⚠️ {exercice.precautions}
-                          </p>
-                        </div>
-                      )}
-                    </div>
+      {/* Modal vidéo et feedback */}
+      <Modal
+        isOpen={showVideoModal}
+        onClose={() => setShowVideoModal(false)}
+        title={selectedExercice?.exercice_titre}
+        size="xl"
+      >
+        {selectedExercice?.exercice_details?.url_video && (
+          <div className="space-y-6">
+            {/* Player vidéo */}
+            <VideoPlayer
+              src={selectedExercice.exercice_details.url_video}
+              title={selectedExercice.exercice_titre}
+              description={selectedExercice.exercice_details.description}
+              className="h-[400px]"
+            />
 
-                    <div className="flex flex-col space-y-3 min-w-[200px]">
-                      {isCompleted ? (
-                        <>
-                          <Button variant="outline" className="w-full" disabled>
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Terminé
-                          </Button>
-                          <Link to={`/reeducation/exercices/${exercice.id}`}>
-                            <Button variant="ghost" className="w-full">
-                              Revoir l'exercice
-                            </Button>
-                          </Link>
-                        </>
-                      ) : (
-                        <>
-                          <Link to={`/reeducation/exercices/${exercice.id}`}>
-                            <Button className="w-full">
-                              <PlayCircle className="w-4 h-4 mr-2" />
-                              Démarrer
-                            </Button>
-                          </Link>
-                          <Button
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => handleCompleteExercise(exercice.id)}
-                          >
-                            <CheckCircle className="w-4 h-4 mr-2" />
-                            Marquer comme terminé
-                          </Button>
-                        </>
-                      )}
-                    </div>
+            {/* Instructions */}
+            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
+              <h4 className="font-medium text-gray-900 dark:text-white mb-2">
+                Instructions
+              </h4>
+              <p className="text-gray-600 dark:text-gray-300 whitespace-pre-line">
+                {selectedExercice.exercice_details.instructions}
+              </p>
+            </div>
+
+            {/* Feedback form */}
+            <div className="space-y-4">
+              <h4 className="font-medium text-gray-900 dark:text-white">
+                Feedback après l'exercice
+              </h4>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Niveau de douleur */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Niveau de douleur (0-10)
+                  </label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="range"
+                      min="0"
+                      max="10"
+                      value={feedback.niveauDouleur}
+                      onChange={(e) => setFeedback({
+                        ...feedback,
+                        niveauDouleur: parseInt(e.target.value)
+                      })}
+                      className="flex-1"
+                    />
+                    <span className="text-sm font-medium">{feedback.niveauDouleur}</span>
                   </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      ) : (
+                </div>
+
+                {/* Niveau de difficulté */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Difficulté perçue (0-10)
+                  </label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="range"
+                      min="0"
+                      max="10"
+                      value={feedback.niveauDifficulte}
+                      onChange={(e) => setFeedback({
+                        ...feedback,
+                        niveauDifficulte: parseInt(e.target.value)
+                      })}
+                      className="flex-1"
+                    />
+                    <span className="text-sm font-medium">{feedback.niveauDifficulte}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Durée réelle (minutes)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={feedback.dureeMinutes}
+                    onChange={(e) => setFeedback({
+                      ...feedback,
+                      dureeMinutes: parseInt(e.target.value) || 0
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Répétitions effectuées
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={feedback.repetitions}
+                    onChange={(e) => setFeedback({
+                      ...feedback,
+                      repetitions: parseInt(e.target.value) || 0
+                    })}
+                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Commentaires
+                </label>
+                <textarea
+                  value={feedback.commentaires}
+                  onChange={(e) => setFeedback({
+                    ...feedback,
+                    commentaires: e.target.value
+                  })}
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg"
+                  placeholder="Comment vous êtes-vous senti pendant l'exercice ?"
+                />
+              </div>
+
+              {/* Boutons d'action */}
+              <div className="flex justify-end space-x-3 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowVideoModal(false)}
+                >
+                  Fermer
+                </Button>
+                <Button
+                  onClick={handleMarkAsComplete}
+                  loading={markAsCompleteMutation.isPending}
+                >
+                  Marquer comme complété
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* État vide */}
+      {exercicesAujourdhui?.length === 0 && (
         <EmptyState
-          title="Aucun exercice programmé pour aujourd'hui"
-          description="Consultez vos programmes actifs ou explorez de nouveaux exercices"
-          icon={<Target className="w-12 h-12" />}
+          title="Aucun exercice aujourd'hui"
+          description="Vous n'avez pas d'exercice prévu pour aujourd'hui. Reposez-vous bien !"
+          icon={<CheckCircle className="w-12 h-12" />}
           action={{
             label: "Voir mes programmes",
             onClick: () => window.location.href = '/reeducation/mes-programmes'
           }}
         />
       )}
-
-      {/* Recommendations and tips */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <Card>
-          <CardHeader title="Conseils du jour" />
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-start">
-                <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg mr-3">
-                  <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white mb-1">
-                    Répartition idéale
-                  </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Répartissez vos exercices sur la journée pour éviter la fatigue.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start">
-                <div className="p-2 bg-green-100 dark:bg-green-900/30 rounded-lg mr-3">
-                  <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white mb-1">
-                    Hydratation
-                  </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Buvez régulièrement de l'eau pendant vos séances d'exercices.
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start">
-                <div className="p-2 bg-yellow-100 dark:bg-yellow-900/30 rounded-lg mr-3">
-                  <Bell className="w-4 h-4 text-yellow-600 dark:text-yellow-400" />
-                </div>
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white mb-1">
-                    Écoutez votre corps
-                  </p>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Arrêtez immédiatement si vous ressentez une douleur inhabituelle.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="Prochaines étapes"
-            action={
-              <Link to="/reeducation/progression">
-                <Button variant="outline" size="sm">
-                  Voir plus
-                  <ChevronRight className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-            }
-          />
-          <CardContent>
-            <div className="space-y-4">
-              <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">
-                  Série en cours
-                </p>
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {progression?.serie_jours || 0} jours consécutifs
-                </p>
-                <ProgressBar
-                  value={progression?.serie_jours || 0}
-                  max={30}
-                  showValue
-                  className="mt-2"
-                />
-              </div>
-              <div className="p-4 bg-primary-50 dark:bg-primary-900/20 rounded-lg">
-                <p className="text-sm font-medium text-primary-900 dark:text-primary-300 mb-1">
-                  Objectif hebdomadaire
-                </p>
-                <p className="text-sm text-primary-700 dark:text-primary-400">
-                  {completedCount}/5 séances complétées cette semaine
-                </p>
-              </div>
-              <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                <p className="text-sm font-medium text-green-900 dark:text-green-300 mb-1">
-                  Progression mensuelle
-                </p>
-                <p className="text-sm text-green-700 dark:text-green-400">
-                  Vous êtes à {progression?.progression_moyenne || 0}% de votre objectif mensuel
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
     </div>
-  )
-}
+  );
+};
 
-export default ExercicesAujourdhui
+export default ExercicesAujourdhui;

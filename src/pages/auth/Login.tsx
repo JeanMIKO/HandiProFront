@@ -42,7 +42,6 @@ const Login: React.FC = () => {
     try {
       await login(data)
       toast.success('Connexion réussie !')
-      navigate(from, { replace: true })
     } catch (error: any) {
       const message = error.response?.data?.detail || 'Échec de la connexion'
       toast.error(message)
@@ -103,8 +102,7 @@ const Login: React.FC = () => {
         <Button
           type="submit"
           className="w-full"
-          loading={isSubmitting}
-          disabled={isSubmitting}
+          
         >
           Se connecter
         </Button>

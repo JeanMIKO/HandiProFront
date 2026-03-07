@@ -6,6 +6,7 @@ import ErrorBoundary from './components/common/ErrorBoundary'
 import LoadingSpinner from './components/common/LoadingSpinner'
 import AppRoutes from './routes/AppRoutes'
 import './index.css'
+import { WebSocketProvider } from '@/contexts/WebSocketContext';
 
 
 function App() {
@@ -13,15 +14,17 @@ function App() {
     <ErrorBoundary>
       <AuthProvider>
         <NotificationProvider>
-          <Suspense fallback={<LoadingSpinner fullScreen />}>
-            <Routes>
-              <Route path="/*" element={<AppRoutes />} />
-            </Routes>
-          </Suspense>
+          <WebSocketProvider>
+            <Suspense fallback={<LoadingSpinner fullScreen />}>
+              <Routes>
+                <Route path="/*" element={<AppRoutes />} />
+              </Routes>
+            </Suspense>
+          </WebSocketProvider>
         </NotificationProvider>
       </AuthProvider>
     </ErrorBoundary>
-  )
+  );
 }
 
 export default App

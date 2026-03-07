@@ -37,36 +37,54 @@ const ExerciceDetail: React.FC = () => {
     commentaires: ''
   })
 
+  // Récupération de l'exercice
   const { data: exercice, isLoading } = useQuery({
     queryKey: ['exercice', id],
     queryFn: () => reeducationService.getExercice(id!),
     enabled: !!id,
   })
 
+  // Récupération des réalisations de l'exercice pour le patient
   const { data: realisations } = useQuery({
     queryKey: ['realisationsExercice', id],
     queryFn: () => reeducationService.getRealisations(),
     enabled: !!id && isPatient(),
   })
 
+  // Récupération des attributions actives du patient
+  const { data: attributions, isLoading: isLoadingAttributions } = useQuery({
+    queryKey: ['attributions', user?.id],
+    queryFn: () => reeducationService.getAttributions(),
+    enabled: !!user && isPatient(),
+  })
+
+  // Mutation pour créer une réalisation
   const createRealisationMutation = useMutation({
-    mutationFn: () => reeducationService.createRealisation({
-      exercice: id!,
-      patient: user?.id,
-      ...completionData,
-      est_complete: true,
-      qualite_execution: 5,
-      effort_percu: 5,
-    }),
+    mutationFn: () => {
+      // Vérifier qu'une attribution existe
+      if (!attributions || attributions.length === 0) {
+        throw new Error('Aucune attribution en cours pour cet exercice')
+      }
+      // Prendre la première attribution (à améliorer si nécessaire)
+      const attribution = attributions[0]
+      return reeducationService.createRealisation({
+        exercice: id!,
+        patient: user!.id,
+        attribution: attribution.id,
+        ...completionData,
+        est_complete: true,
+      })
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['realisationsExercice', id] })
       queryClient.invalidateQueries({ queryKey: ['exercicesAujourdhui'] })
       toast.success('Exercice marqué comme terminé !')
       setShowCompletionModal(false)
     },
-    onError: () => {
-      toast.error('Erreur lors de l\'enregistrement')
-    }
+    onError: (error: any) => {
+      const message = error?.message || "Erreur lors de l'enregistrement"
+      toast.error(message)
+    },
   })
 
   const handleStartExercise = () => {
@@ -107,6 +125,9 @@ const ExerciceDetail: React.FC = () => {
 
   const userRealisation = realisations?.find(r => r.exercice === id)
   const isCompleted = userRealisation?.est_complete
+
+  // Vérifie si le patient peut commencer (a une attribution)
+  const canStart = !isPatient() || (attributions && attributions.length > 0)
 
   return (
     <div className="space-y-8">
@@ -177,7 +198,10 @@ const ExerciceDetail: React.FC = () => {
                         Regardez la démonstration avant de commencer
                       </p>
                     </div>
-                    <Button onClick={handleStartExercise}>
+                    <Button 
+                      onClick={handleStartExercise}
+                      disabled={!canStart || isLoadingAttributions}
+                    >
                       <PlayCircle className="w-4 h-4 mr-2" />
                       {isCompleted ? 'Refaire l\'exercice' : 'Commencer'}
                     </Button>
@@ -246,7 +270,7 @@ const ExerciceDetail: React.FC = () => {
                 <Button 
                   className="w-full" 
                   onClick={handleStartExercise}
-                  disabled={createRealisationMutation.isPending}
+                  disabled={!canStart || isLoadingAttributions || createRealisationMutation.isPending}
                 >
                   <PlayCircle className="w-4 h-4 mr-2" />
                   {isCompleted ? 'Refaire l\'exercice' : 'Commencer l\'exercice'}
@@ -256,12 +280,19 @@ const ExerciceDetail: React.FC = () => {
                     variant="outline" 
                     className="w-full"
                     onClick={() => setShowCompletionModal(true)}
+                    disabled={!canStart || isLoadingAttributions}
                   >
                     <Star className="w-4 h-4 mr-2" />
                     Modifier mon évaluation
                   </Button>
                 )}
               </div>
+              {/* Message si pas d'attribution */}
+              {isPatient() && !isLoadingAttributions && (!attributions || attributions.length === 0) && (
+                <p className="text-sm text-yellow-600 dark:text-yellow-400 mt-4 text-center">
+                  Vous n'avez aucun programme en cours. Commencez par obtenir une attribution.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -372,6 +403,7 @@ const ExerciceDetail: React.FC = () => {
                 }
                 // Ici, vous pourriez démarrer un timer ou un suivi
               }}
+              disabled={!canStart || isLoadingAttributions}
             >
               <PlayCircle className="w-4 h-4 mr-2" />
               Commencer maintenant

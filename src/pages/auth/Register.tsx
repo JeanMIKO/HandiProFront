@@ -27,9 +27,9 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Minimum 8 caractères'),
   password2: z.string(),
   role: z.nativeEnum(UserRole),
-  telephone: z.string().min(10, 'Numéro de téléphone invalide').optional(),
-  prenom: z.string().min(2, 'Minimum 2 caractères').optional(),
-  nom: z.string().min(2, 'Minimum 2 caractères').optional(),
+  telephone: z.string().optional(),
+  prenom: z.string().optional(),
+  nom: z.string().optional(),
 }).refine((data) => data.password === data.password2, {
   message: "Les mots de passe ne correspondent pas",
   path: ["password2"],
@@ -78,12 +78,36 @@ const Register: React.FC = () => {
 
   const onSubmit = async (data: RegisterFormData) => {
     try {
-      await registerUser(data)
-      toast.success('Compte créé avec succès !')
-      navigate('/login')
+      // Supprimer les champs optionnels vides (pour éviter d'envoyer des chaînes vides)
+      const payload = Object.fromEntries(
+        Object.entries(data).filter(([_, v]) => v !== '')
+      ) as RegisterFormData;
+      
+      await registerUser(payload);
+      setTimeout(() => {
+        toast.success('Compte créé avec succès !');
+        // Optionnel : rediriger vers la page de connexion après un délai
+        // setTimeout(() => navigate('/login'), 500);
+      }, 100);
     } catch (error: any) {
-      const message = error.response?.data?.message || 'Échec de l\'inscription'
-      toast.error(message)
+      console.error('Erreur inscription:', error.response?.data);
+      const data = error.response?.data;
+      let message = 'Échec de l\'inscription';
+      if (data && typeof data === 'object') {
+        // Prendre la première erreur rencontrée
+        const firstKey = Object.keys(data)[0];
+        const firstError = data[firstKey];
+        if (Array.isArray(firstError)) {
+          message = firstError[0];
+        } else if (typeof firstError === 'string') {
+          message = firstError;
+        } else if (data.detail) {
+          message = data.detail;
+        } else if (data.message) {
+          message = data.message;
+        }
+      }
+      toast.error(message);
     }
   }
 

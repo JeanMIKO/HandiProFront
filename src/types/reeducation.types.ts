@@ -126,3 +126,47 @@ export interface PatientProgression {
   exercices_completes: number
   duree_totale: number
 }
+
+export interface Subtitle {
+  id: string;
+  exercice_id: string;
+  start_time: number; 
+  end_time: number; 
+  text: string;
+  language: string;
+  created_at: string;
+}
+
+export interface VideoMetadata {
+  url: string;
+  duration: number; 
+  format: string;
+  resolution: string;
+  has_subtitles: boolean;
+  subtitles_languages: string[];
+}
+
+export interface PatientProgressionDetail {
+  patient_id: string;
+  patient_nom: string;
+  progression_globale: number;
+  exercices_completes: number;
+  exercices_total: number;
+  temps_total: number; 
+  programmes_suivis: number;
+  derniere_seance?: string;
+  progression_par_programme: Array<{
+    programme_id: string;
+    programme_titre: string;
+    progression: number;
+    exercices_completes: number;
+    exercices_total: number;
+    derniere_seance?: string;
+  }>;
+  evolution_temporelle: Array<{
+    date: string;
+    progression: number;
+    exercices_completes: number;
+    duree_minutes: number;
+  }>;
+}

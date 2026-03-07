@@ -63,6 +63,7 @@ export const authService = {
     return apiClient.post<{ message: string }>('/api/auth/password-reset/', { email })
   },
 
+
   // Confirmer la réinitialisation de mot de passe
   async confirmPasswordReset(
     uid: string,
@@ -75,4 +76,6 @@ export const authService = {
       new_password: newPassword,
     })
   },
+  
 }
+

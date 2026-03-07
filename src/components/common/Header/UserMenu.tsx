@@ -14,10 +14,10 @@ const UserMenu: React.FC<UserMenuProps> = ({ user }) => {
 
   const items = [
     {
-      label: 'Mon profil',
+      label: 'Mon profile',
       value: 'profile',
       icon: <User className="w-4 h-4" />,
-      onClick: () => (window.location.href = '/profil'),
+      onClick: () => (window.location.href = '/profile'),
     },
     {
       label: 'Paramètres',

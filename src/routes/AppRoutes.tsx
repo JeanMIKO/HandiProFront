@@ -1,84 +1,86 @@
-import React, { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext'
-import { usePermissions } from '@/hooks/usePermissions'
-import LoadingSpinner from '@/components/common/LoadingSpinner'
-import MainLayout from '@/layouts/MainLayout'
-import AuthLayout from '@/layouts/AuthLayout'
-import AdminLayout from '@/layouts/AdminLayout'
-import { UserRole } from '@/types/user.types'
+import React, { lazy, Suspense } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/hooks/usePermissions';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import MainLayout from '@/layouts/MainLayout';
+import AuthLayout from '@/layouts/AuthLayout';
+import AdminLayout from '@/layouts/AdminLayout';
+import { UserRole } from '@/types/user.types';
 
-const lazyWithRetry = (componentImport: any) =>
-  lazy(async () => {
-    try {
-      return await componentImport()
-    } catch (error) {
-      
-      console.warn('Chunk loading error, retrying...', error)
-      return componentImport()
-    }
-  })
+import MesCandidatures from '@/pages/emploi/MesCandidatures';
 
-// Public pages
-const Home = lazyWithRetry(() => import('@/pages/Home'))
+// Lazy load pages - Auth
+const LoginPage = lazy(() => import('@/pages/auth/Login'));
+const RegisterPage = lazy(() => import('@/pages/auth/Register'));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPassword'));
+const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPassword'));
 
-// Auth pages
-const LoginPage = lazyWithRetry(() => import('@/pages/auth/Login'))
-const RegisterPage = lazyWithRetry(() => import('@/pages/auth/Register'))
-const ForgotPasswordPage = lazyWithRetry(() => import('@/pages/auth/ForgotPassword'))
-const ResetPasswordPage = lazyWithRetry(() => import('@/pages/auth/ResetPassword'))
+// Lazy load pages - Dashboard
+const DashboardPage = lazy(() => import('@/pages/dashboard/Dashboard'));
 
-// Dashboard pages
-const DashboardPage = lazyWithRetry(() => import('@/pages/dashboard/Dashboard'))
-const StatsPage = lazyWithRetry(() => import('@/pages/dashboard/Stats'))
+// Lazy load pages - Profile
+const ProfilePage = lazy(() => import('@/pages/profile/Profile'));
+const HandicapProfilePage = lazy(() => import('@/pages/profile/HandicapProfile'));
+const TherapeuteProfilePage = lazy(() => import('@/pages/profile/TherapeuteProfile'));
+const ProfessionnelProfilePage = lazy(() => import('@/pages/profile/ProfessionnelProfile'));
+const EntrepriseProfilePage = lazy(() => import('@/pages/profile/EntrepriseProfile'));
+const UploadDocumentsPage = lazy(() => import('@/pages/profile/UploadDocuments'));
 
-// Profile pages
-const ProfilePage = lazyWithRetry(() => import('@/pages/profile/Profile'))
-const HandicapProfile = lazyWithRetry(() => import('@/pages/profile/HandicapProfile'))
-const TherapeuteProfile = lazyWithRetry(() => import('@/pages/profile/TherapeuteProfile'))
-const ProfessionnelProfile = lazyWithRetry(() => import('@/pages/profile/ProfessionnelProfile'))
-const EntrepriseProfile = lazyWithRetry(() => import('@/pages/profile/EntrepriseProfile'))
+// Lazy load pages - Rééducation (Patient)
+const MesProgrammesPage = lazy(() => import('@/pages/reeducation/MesProgrammes'));
+const ExercicesAujourdhuiPage = lazy(() => import('@/pages/reeducation/ExercicesAujourdhui'));
+const ProgressionPatientPage = lazy(() => import('@/pages/reeducation/ProgressionPatient'));
 
-// Rééducation pages
-const ReeducationPage = lazyWithRetry(() => import('@/pages/reeducation/Reeducation'))
-const Programmes = lazyWithRetry(() => import('@/pages/reeducation/Programmes'))
-const ProgrammeDetail = lazyWithRetry(() => import('@/pages/reeducation/ProgrammeDetail'))
-const Exercices = lazyWithRetry(() => import('@/pages/reeducation/Exercices'))
-const ExerciceDetail = lazyWithRetry(() => import('@/pages/reeducation/ExerciceDetail'))
-const MesProgrammes = lazyWithRetry(() => import('@/pages/reeducation/MesProgrammes'))
-const ExercicesAujourdhui = lazyWithRetry(() => import('@/pages/reeducation/ExercicesAujourdhui'))
-const Progression = lazyWithRetry(() => import('@/pages/reeducation/Progression'))
+// Lazy load pages - Rééducation (Thérapeute)
+const ProgrammesListPage = lazy(() => import('@/pages/reeducation/Programmes'));
+const CreateProgrammePage = lazy(() => import('@/pages/reeducation/CreateProgramme'));
+const ProgrammeDetailPage = lazy(() => import('@/pages/reeducation/ProgrammeDetail'));
+const ExercicesListPage = lazy(() => import('@/pages/reeducation/Exercices'));
+const UploadExercicePage = lazy(() => import('@/pages/reeducation/UploadExercice'));
+const ExerciceDetailPage = lazy(() => import('@/pages/reeducation/ExerciceDetail'));
+const AttributionProgrammePage = lazy(() => import('@/pages/reeducation/AttributionProgramme'));
 
-// Emploi pages
-const EmploiPage = lazyWithRetry(() => import('@/pages/emploi/Emploi'))
-const Offres = lazyWithRetry(() => import('@/pages/emploi/Offres'))
-const OffreDetail = lazyWithRetry(() => import('@/pages/emploi/OffreDetail'))
-const Candidatures = lazyWithRetry(() => import('@/pages/emploi/Candidatures'))
-const Entreprises = lazyWithRetry(() => import('@/pages/emploi/Entreprises'))
-const EntrepriseDetail = lazyWithRetry(() => import('@/pages/emploi/EntrepriseDetail'))
-const Postuler = lazyWithRetry(() => import('@/pages/emploi/Postuler'))
+// Lazy load pages - Emploi (Patient)
+const OffresListPage = lazy(() => import('@/pages/emploi/Offres'));
+const OffreDetailPage = lazy(() => import('@/pages/emploi/OffreDetail'));
+const PostulerPage = lazy(() => import('@/pages/emploi/Postuler'));
+const CandidatureDetailPage = lazy(() => import('@/pages/emploi/CandidatureDetail'));
 
-// Admin pages
-const Admin = lazyWithRetry(() => import('@/pages/admin/Admin'))
-const Users = lazyWithRetry(() => import('@/pages/admin/Users'))
-const AdminEntreprises = lazyWithRetry(() => import('@/pages/admin/Entreprises'))
-const Therapeutes = lazyWithRetry(() => import('@/pages/admin/Therapeutes'))
-const AdminProgrammes = lazyWithRetry(() => import('@/pages/admin/Programmes'))
-const AdminOffres = lazyWithRetry(() => import('@/pages/admin/Offres'))
-const Validation = lazyWithRetry(() => import('@/pages/admin/Validation'))
-const Statistiques = lazyWithRetry(() => import('@/pages/admin/Statistiques'))
+// Lazy load pages - Emploi (Entreprise)
+const CreateOffrePage = lazy(() => import('@/pages/emploi/CreateOffre'));
+const GererCandidaturesPage = lazy(() => import('@/pages/emploi/GererCandidatures'));
+const AmenagementsOffrePage = lazy(() => import('@/pages/emploi/AmenagementsOffre'));
 
-// Settings & Help pages
-const Settings = lazyWithRetry(() => import('@/pages/settings/Settings'))
-const NotificationsSettings = lazyWithRetry(() => import('@/pages/settings/Notifications'))
-const Help = lazyWithRetry(() => import('@/pages/help/Help'))
-const Contact = lazyWithRetry(() => import('@/pages/help/Contact'))
-const FAQ = lazyWithRetry(() => import('@/pages/help/FAQ'))
+// Lazy load pages - Admin
+const AdminDashboardPage = lazy(() => import('@/pages/admin/Admin'));
+const AdminUsersPage = lazy(() => import('@/pages/admin/Users'));
+const AdminEntreprisesPage = lazy(() => import('@/pages/admin/Entreprises'));
+const AdminTherapeutesPage = lazy(() => import('@/pages/admin/Therapeutes'));
+const AdminProgrammesPage = lazy(() => import('@/pages/admin/Programmes'));
+const AdminOffresPage = lazy(() => import('@/pages/admin/Offres'));
+const ValidationComptesPage = lazy(() => import('@/pages/admin/ValidationComptes'));
+const StatistiquesAvanceesPage = lazy(() => import('@/pages/admin/StatistiquesAvancees'));
+const ImportExportPage = lazy(() => import('@/pages/admin/ImportExport'));
 
+// Lazy load pages - Statistiques
+const StatistiquesPage = lazy(() => import('@/pages/dashboard/Stats'));
+
+// Lazy load pages - Paramètres
+const SettingsPage = lazy(() => import('@/pages/settings/Settings'));
+const NotificationsSettingsPage = lazy(() => import('@/pages/settings/Notifications'));
+
+// Lazy load pages - Aide
+const HelpPage = lazy(() => import('@/pages/help/Help'));
+const ContactPage = lazy(() => import('@/pages/help/Contact'));
+const FAQPage = lazy(() => import('@/pages/help/FAQ'));
+
+
+// Protected route wrapper
 interface ProtectedRouteProps {
-  children: React.ReactNode
-  requireAuth?: boolean
-  requiredRole?: UserRole | UserRole[]
+  children: React.ReactNode;
+  requireAuth?: boolean;
+  requiredRole?: UserRole | UserRole[];
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
@@ -86,97 +88,73 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requireAuth = true,
   requiredRole,
 }) => {
-  const { user, loading } = useAuth()
-  const { hasRole } = usePermissions()
+  const { user, loading } = useAuth();
+  const { hasRole } = usePermissions();
 
   if (loading) {
-    return <LoadingSpinner fullScreen />
+    return <LoadingSpinner fullScreen />;
   }
 
   if (requireAuth && !user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace />;
   }
 
   if (requiredRole && !hasRole(requiredRole)) {
-   
-    if (user) {
-      return <Navigate to="/dashboard" replace />
-    }
-    return <Navigate to="/login" replace />
+    return <Navigate to="/" replace />;
   }
 
-  return <>{children}</>
-}
+  return <>{children}</>;
+};
 
 const AppRoutes: React.FC = () => {
-  const { user } = useAuth()
-
   return (
     <Suspense fallback={<LoadingSpinner fullScreen />}>
       <Routes>
-        {/* Public Home */}
-        <Route
-          path="/"
-          element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <Home />
-            )
-          }
-        />
-
-        {/* Auth routes - accessibles seulement si non connecté */}
+        {/* Public routes */}
         <Route
           path="/login"
           element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <AuthLayout title="Connexion" description="Connectez-vous à votre compte HandiPro">
-                <LoginPage />
-              </AuthLayout>
-            )
+            <AuthLayout title="Connexion" description="Connectez-vous à votre compte">
+              <LoginPage />
+            </AuthLayout>
           }
         />
         <Route
           path="/register"
           element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <AuthLayout title="Inscription" description="Créez votre compte HandiPro">
-                <RegisterPage />
-              </AuthLayout>
-            )
+            <AuthLayout title="Inscription" description="Créez votre compte HandiPro">
+              <RegisterPage />
+            </AuthLayout>
           }
         />
         <Route
           path="/forgot-password"
           element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <AuthLayout title="Mot de passe oublié" description="Réinitialisez votre mot de passe">
-                <ForgotPasswordPage />
-              </AuthLayout>
-            )
+            <AuthLayout title="Mot de passe oublié" description="Réinitialisez votre mot de passe">
+              <ForgotPasswordPage />
+            </AuthLayout>
           }
         />
         <Route
           path="/reset-password"
           element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <AuthLayout title="Nouveau mot de passe" description="Choisissez un nouveau mot de passe">
-                <ResetPasswordPage />
-              </AuthLayout>
-            )
+            <AuthLayout title="Réinitialisation" description="Choisissez un nouveau mot de passe">
+              <ResetPasswordPage />
+            </AuthLayout>
           }
         />
 
-        {/* Dashboard routes - accessibles à tous les utilisateurs connectés */}
+        {/* Protected routes - Dashboard */}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <DashboardPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/dashboard"
           element={
@@ -187,20 +165,10 @@ const AppRoutes: React.FC = () => {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/statistiques"
-          element={
-            <ProtectedRoute>
-              <MainLayout>
-                <StatsPage />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
 
-        {/* Profile routes */}
+        {/* Protected routes - Profile */}
         <Route
-          path="/profil"
+          path="/profile"
           element={
             <ProtectedRoute>
               <MainLayout>
@@ -210,103 +178,64 @@ const AppRoutes: React.FC = () => {
           }
         />
         <Route
-          path="/profil/handicap"
+          path="/profile/handicap"
           element={
             <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <HandicapProfile />
+                <HandicapProfilePage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
         <Route
-          path="/profil/therapeute"
+          path="/profile/therapeute"
           element={
             <ProtectedRoute requiredRole={UserRole.THERAPEUTE}>
               <MainLayout>
-                <TherapeuteProfile />
+                <TherapeuteProfilePage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
         <Route
-          path="/profil/professionnel"
+          path="/profile/professionnel"
           element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ENTREPRISE]}>
+            <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <ProfessionnelProfile />
+                <ProfessionnelProfilePage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
         <Route
-          path="/profil/entreprise"
+          path="/profile/entreprise"
           element={
             <ProtectedRoute requiredRole={UserRole.ENTREPRISE}>
               <MainLayout>
-                <EntrepriseProfile />
+                <EntrepriseProfilePage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/profile/upload-documents"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <UploadDocumentsPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+       
 
-        {/* Rééducation routes - accessibles aux patients et thérapeutes */}
-        <Route
-          path="/reeducation"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
-              <MainLayout>
-                <ReeducationPage />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reeducation/programmes"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
-              <MainLayout>
-                <Programmes />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reeducation/programmes/:id"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
-              <MainLayout>
-                <ProgrammeDetail />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reeducation/exercices"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
-              <MainLayout>
-                <Exercices />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reeducation/exercices/:id"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
-              <MainLayout>
-                <ExerciceDetail />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
+        {/* Protected routes - Rééducation Patient */}
         <Route
           path="/reeducation/mes-programmes"
           element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
+            <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <MesProgrammes />
+                <MesProgrammesPage />
               </MainLayout>
             </ProtectedRoute>
           }
@@ -314,9 +243,9 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/reeducation/exercices/aujourdhui"
           element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
+            <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <ExercicesAujourdhui />
+                <ExercicesAujourdhuiPage />
               </MainLayout>
             </ProtectedRoute>
           }
@@ -324,31 +253,94 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/reeducation/progression"
           element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.THERAPEUTE, UserRole.ADMIN]}>
+            <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <Progression />
+                <ProgressionPatientPage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Emploi routes - accessibles aux patients et entreprises */}
+        {/* Protected routes - Rééducation Thérapeute */}
         <Route
-          path="/emploi"
+          path="/reeducation/programmes"
           element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
               <MainLayout>
-                <EmploiPage />
+                <ProgrammesListPage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
         <Route
+          path="/reeducation/programmes/creer"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <CreateProgrammePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reeducation/programmes/:id"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <ProgrammeDetailPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reeducation/exercices"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <ExercicesListPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reeducation/exercices/upload"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <UploadExercicePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reeducation/exercices/:id"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <ExerciceDetailPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reeducation/attribution"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ADMIN]}>
+              <MainLayout>
+                <AttributionProgrammePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        
+
+        {/* Protected routes - Emploi Patient */}
+        <Route
           path="/emploi/offres"
           element={
             <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
               <MainLayout>
-                <Offres />
+                <OffresListPage />
               </MainLayout>
             </ProtectedRoute>
           }
@@ -358,59 +350,84 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
               <MainLayout>
-                <OffreDetail />
+                <OffreDetailPage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
         <Route
-          path="/emploi/candidatures"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
-              <MainLayout>
-                <Candidatures />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/emploi/entreprises"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
-              <MainLayout>
-                <Entreprises />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/emploi/entreprises/:id"
-          element={
-            <ProtectedRoute requiredRole={[UserRole.PATIENT, UserRole.ENTREPRISE, UserRole.ADMIN]}>
-              <MainLayout>
-                <EntrepriseDetail />
-              </MainLayout>
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/emploi/postuler/:id"
+          path="/emploi/offres/:id/postuler"
           element={
             <ProtectedRoute requiredRole={UserRole.PATIENT}>
               <MainLayout>
-                <Postuler />
+                <PostulerPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path="/emploi/candidatures/:id"
+          element={
+            <ProtectedRoute requiredRole={UserRole.PATIENT}>
+              <MainLayout>
+                <CandidatureDetailPage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Admin routes - accessibles seulement aux administrateurs */}
-          <Route
+        {/* Protected routes - Emploi Entreprise */}
+        <Route
+          path="/emploi/offres/creer"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.ENTREPRISE, UserRole.ADMIN]}>
+              <MainLayout>
+                <CreateOffrePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/emploi/candidatures/gerer"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.ENTREPRISE, UserRole.ADMIN]}>
+              <MainLayout>
+                <GererCandidaturesPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/emploi/offres/:id/amenagements"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.ENTREPRISE, UserRole.ADMIN]}>
+              <MainLayout>
+                <AmenagementsOffrePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/emploi/candidatures" element={<MesCandidatures />} /> 
+        
+        <Route
+          path="/entreprise/profil"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.ENTREPRISE, UserRole.ADMIN]}>
+              <MainLayout>
+                <EntrepriseProfilePage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Protected routes - Admin */}
+        <Route
           path="/admin"
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <Admin />
+                <AdminDashboardPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -420,7 +437,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <Users />
+                <AdminUsersPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -430,7 +447,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <AdminEntreprises />
+                <AdminEntreprisesPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -440,7 +457,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <Therapeutes />
+                <AdminTherapeutesPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -450,7 +467,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <AdminProgrammes />
+                <AdminProgrammesPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -460,7 +477,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <AdminOffres />
+                <AdminOffresPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -470,7 +487,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <Validation />
+                <ValidationComptesPage />
               </AdminLayout>
             </ProtectedRoute>
           }
@@ -480,20 +497,51 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute requiredRole={UserRole.ADMIN}>
               <AdminLayout>
-                <Statistiques />
+                <StatistiquesAvanceesPage />
               </AdminLayout>
             </ProtectedRoute>
           }
         />
-        
+        <Route
+          path="/admin/import-export"
+          element={
+            <ProtectedRoute requiredRole={UserRole.ADMIN}>
+              <AdminLayout>
+                <ImportExportPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/parametres"
+          element={
+            <ProtectedRoute requiredRole={UserRole.ADMIN}>
+              <AdminLayout>
+                <SettingsPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Settings routes - accessibles à tous les utilisateurs connectés */}
+        {/* Protected routes - Statistiques */}
+        <Route
+          path="/statistiques"
+          element={
+            <ProtectedRoute requiredRole={[UserRole.THERAPEUTE, UserRole.ENTREPRISE, UserRole.ADMIN]}>
+              <MainLayout>
+                <StatistiquesPage />
+              </MainLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Protected routes - Paramètres */}
         <Route
           path="/parametres"
           element={
             <ProtectedRoute>
               <MainLayout>
-                <Settings />
+                <SettingsPage />
               </MainLayout>
             </ProtectedRoute>
           }
@@ -503,52 +551,44 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <MainLayout>
-                <NotificationsSettings />
+                <NotificationsSettingsPage />
               </MainLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Help routes - accessibles à tous (public) */}
+        {/* Protected routes - Aide */}
         <Route
           path="/aide"
           element={
-            <MainLayout showSidebar={false} showFooter={false}>
-              <Help />
+            <MainLayout>
+              <HelpPage />
             </MainLayout>
           }
         />
         <Route
           path="/contact"
           element={
-            <MainLayout showSidebar={false} showFooter={false}>
-              <Contact />
+            <MainLayout>
+              <ContactPage />
             </MainLayout>
           }
         />
         <Route
           path="/faq"
           element={
-            <MainLayout showSidebar={false} showFooter={false}>
-              <FAQ />
+            <MainLayout>
+              <FAQPage />
             </MainLayout>
           }
         />
 
-        {/* 404 - Redirection vers la page appropriée */}
-        <Route 
-          path="*" 
-          element={
-            user ? (
-              <Navigate to="/dashboard" replace />
-            ) : (
-              <Navigate to="/" replace />
-            )
-          } 
-        />
+
+        {/* 404 - Redirect to home */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
-  )
-}
+  );
+};
 
-export default AppRoutes
+export default AppRoutes;

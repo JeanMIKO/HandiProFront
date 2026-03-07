@@ -338,12 +338,17 @@ const Entreprises: React.FC = () => {
                 </div>
 
                 <div>
-                  <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Politiques d'inclusion
-                  </h4>
-                  <div className="space-y-2">
-                    {selectedEntreprise.politiques_inclusion && selectedEntreprise.politiques_inclusion.length > 0 ? (
-                      selectedEntreprise.politiques_inclusion.map((politique, index) => (
+                <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Politiques d'inclusion
+                </h4>
+                <div className="space-y-2">
+                  {(() => {
+                    // Garantir que nous avons un tableau, même si la valeur est null ou une chaîne
+                    const politiques = Array.isArray(selectedEntreprise.politiques_inclusion)
+                      ? selectedEntreprise.politiques_inclusion
+                      : [];
+                    return politiques.length > 0 ? (
+                      politiques.map((politique, index) => (
                         <div key={index} className="flex items-center">
                           <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
                           <span className="text-sm text-gray-700 dark:text-gray-300">{politique}</span>
@@ -353,9 +358,10 @@ const Entreprises: React.FC = () => {
                       <p className="text-sm text-gray-500 dark:text-gray-400 italic">
                         Aucune politique d'inclusion renseignée
                       </p>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </div>
+              </div>
 
                 <div>
                   <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">

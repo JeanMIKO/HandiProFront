@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { 
+import React, { useEffect, useState, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
   Building,
   MapPin,
   Globe,
@@ -15,34 +15,49 @@ import {
   XCircle,
   Upload,
   TrendingUp,
-} from 'lucide-react'
-import { emploiService } from '@/services/api/emploiService'
-import Button from '@/components/common/Button'
-import Input from '@/components/common/Input'
-import Select from '@/components/common/Select'
-import Textarea from '@/components/common/Textarea'
-import { Card, CardContent, CardHeader } from '@/components/common/Card'
-import LoadingSpinner from '@/components/common/LoadingSpinner'
-import Badge from '@/components/common/Badge'
-import ProgressBar from '@/components/common/ProgressBar'
-import { toast } from 'react-hot-toast'
-import { PointEntreprise } from '@/types/emploi.types'
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
+import { emploiService } from '@/services/api/emploiService';
+import Button from '@/components/common/Button';
+import Input from '@/components/common/Input';
+import Select from '@/components/common/Select';
+import Textarea from '@/components/common/Textarea';
+import { Card, CardContent, CardHeader } from '@/components/common/Card';
+import LoadingSpinner from '@/components/common/LoadingSpinner';
+import Badge from '@/components/common/Badge';
+import ProgressBar from '@/components/common/ProgressBar';
+import { toast } from 'react-hot-toast';
+
+// ─── Schéma Zod ─────────────────────────────────────────────────────────────
+const stringItemSchema = z.object({ value: z.string() });
 
 const entrepriseSchema = z.object({
-  nom_entreprise: z.string().min(1, 'Nom d\'entreprise requis'),
-  secteur_activite: z.string().min(1, 'Secteur d\'activité requis'),
-  taille_entreprise: z.string().min(1, 'Taille d\'entreprise requise'),
+  nom_entreprise: z.string().min(1, "Nom d'entreprise requis"),
+  secteur_activite: z.string().min(1, "Secteur d'activité requis"),
+  taille_entreprise: z.string().min(1, "Taille d'entreprise requise"),
   description: z.string().optional(),
   localisation_siege: z.string().min(1, 'Localisation requise'),
+  regions_operation: z.array(stringItemSchema).default([]),
   contact_rh: z.string().min(1, 'Contact RH requis'),
   email_contact: z.string().email('Email invalide'),
   telephone_contact: z.string().min(1, 'Téléphone requis'),
   site_web: z.string().url('URL invalide').optional().or(z.literal('')),
-  nb_embauches_ph: z.number().min(0, 'Nombre invalide'),
-})
+  nb_embauches_ph: z.number().min(0, 'Nombre invalide').default(0),
+  politiques_inclusion: z.array(stringItemSchema).default([]),
+  amenagements_disponibles: z.array(stringItemSchema).default([]),
+  partenariats: z.array(stringItemSchema).default([]),
+});
 
-type EntrepriseFormData = z.infer<typeof entrepriseSchema>
+type EntrepriseFormData = z.infer<typeof entrepriseSchema>;
 
+const toFieldArray = (arr: string[] = []): { value: string }[] =>
+  arr.map((value) => ({ value }));
+
+const fromFieldArray = (arr: { value: string }[]): string[] =>
+  arr.map((item) => item.value).filter(Boolean);
+
+// Options alignées sur les choix Django
 const secteurOptions = [
   { value: 'technologie', label: 'Technologie & IT' },
   { value: 'sante', label: 'Santé & Social' },
@@ -50,52 +65,55 @@ const secteurOptions = [
   { value: 'finance', label: 'Finance & Assurance' },
   { value: 'commerce', label: 'Commerce & Distribution' },
   { value: 'industrie', label: 'Industrie & Manufacturing' },
-  { value: 'services', label: 'Services aux entreprises' },
-  { value: 'administration', label: 'Administration publique' },
+  { value: 'transport', label: 'Transport' },
+  { value: 'tourisme', label: 'Tourisme' },
+  { value: 'agriculture', label: 'Agriculture' },
   { value: 'autre', label: 'Autre secteur' },
-]
+];
 
 const tailleOptions = [
-  { value: 'tpe', label: 'TPE (1-10 employés)' },
-  { value: 'pme', label: 'PME (11-250 employés)' },
-  { value: 'eti', label: 'ETI (251-5000 employés)' },
-  { value: 'ge', label: 'Grande entreprise (5000+)' },
-]
+  { value: 'micro', label: 'Micro-entreprise (1-9)' },
+  { value: 'petite', label: 'Petite entreprise (10-49)' },
+  { value: 'moyenne', label: 'Moyenne entreprise (50-249)' },
+  { value: 'grande', label: 'Grande entreprise (250+)' },
+];
 
 const EntrepriseProfile: React.FC = () => {
-  const queryClient = useQueryClient()
-  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  const { data: entreprise, isLoading } = useQuery({
-    queryKey: ['entrepriseProfile'],
+  // Vérification du rôle
+  useEffect(() => {
+    if (user && user.role !== 'entreprise') {
+      toast.error('Vous devez être une entreprise pour accéder à cette page');
+      navigate('/');
+    }
+  }, [user, navigate]);
+
+  // Récupération du profil entreprise
+  const {
+    data: entreprise,
+    isLoading,
+    error: fetchError,
+  } = useQuery({
+    queryKey: ['entrepriseProfile', user?.id],
     queryFn: async () => {
-      // Récupérer l'entreprise de l'utilisateur connecté
-      const response = await emploiService.getEntreprises({ page: 1 })
-      return response.results[0] 
+      const response = await emploiService.getEntreprises({ page: 1, page_size: 100 });
+      return response.results?.find((e: any) => e.utilisateur?.id === user?.id) || null;
     },
+    enabled: !!user && user.role === 'entreprise',
     retry: 1,
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: (data: Partial<PointEntreprise>) => {
-      if (entreprise?.id) {
-        return emploiService.updateEntreprise(entreprise.id, data)
-      }
-      return emploiService.createEntreprise(data)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['entrepriseProfile'] })
-      toast.success('Profil entreprise mis à jour avec succès')
-    },
-    onError: (error: any) => {
-      toast.error(error.response?.data?.message || 'Erreur lors de la mise à jour')
-    },
-  })
+  });
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
+    control,
     setValue,
     watch,
     reset,
@@ -103,81 +121,166 @@ const EntrepriseProfile: React.FC = () => {
     resolver: zodResolver(entrepriseSchema),
     defaultValues: {
       nb_embauches_ph: 0,
+      regions_operation: [],
+      politiques_inclusion: [],
+      amenagements_disponibles: [],
+      partenariats: [],
     },
-  })
+  });
 
+  // useFieldArray
+  const { fields: regionFields, append: appendRegion, remove: removeRegion } =
+    useFieldArray({ control, name: 'regions_operation' });
+
+  const { fields: politiqueFields, append: appendPolitique, remove: removePolitique } =
+    useFieldArray({ control, name: 'politiques_inclusion' });
+
+  const { fields: amenagementFields, append: appendAmenagement, remove: removeAmenagement } =
+    useFieldArray({ control, name: 'amenagements_disponibles' });
+
+  const { fields: partenariatFields, append: appendPartenariat, remove: removePartenariat } =
+    useFieldArray({ control, name: 'partenariats' });
+
+  // Initialisation du formulaire
   useEffect(() => {
     if (entreprise) {
       reset({
-        nom_entreprise: entreprise.nom_entreprise || '',
-        secteur_activite: entreprise.secteur_activite || '',
+        nom_entreprise:    entreprise.nom_entreprise    || '',
+        secteur_activite:  entreprise.secteur_activite  || '',
         taille_entreprise: entreprise.taille_entreprise || '',
-        description: entreprise.description || '',
+        description:       entreprise.description       || '',
         localisation_siege: entreprise.localisation_siege || '',
-        contact_rh: entreprise.contact_rh || '',
-        email_contact: entreprise.email_contact || '',
+        regions_operation: toFieldArray(entreprise.regions_operation),
+        contact_rh:        entreprise.contact_rh        || '',
+        email_contact:     entreprise.email_contact     || '',
         telephone_contact: entreprise.telephone_contact || '',
-        site_web: entreprise.site_web || '',
-        nb_embauches_ph: entreprise.nb_embauches_ph || 0,
-      })
-      if (entreprise.logo) {
-        setLogoPreview(entreprise.logo)
+        site_web:          entreprise.site_web          || '',
+        nb_embauches_ph:   entreprise.nb_embauches_ph   || 0,
+        politiques_inclusion:    toFieldArray(entreprise.politiques_inclusion),
+        amenagements_disponibles: toFieldArray(entreprise.amenagements_disponibles),
+        partenariats:            toFieldArray(entreprise.partenariats),
+      });
+      if (entreprise.logo) setLogoPreview(entreprise.logo);
+    }
+  }, [entreprise, reset]);
+
+  // ─── Mutation ─────────────────────────────────────────────────────────────
+  const mutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      if (entreprise?.id) {
+        return emploiService.updateEntreprise(entreprise.id, formData);
       }
-    }
-  }, [entreprise, reset])
+      return emploiService.createEntreprise(formData);
+    },
+    onSuccess: () => {
+      // Invalider les requêtes pour rafraîchir les données
+      queryClient.invalidateQueries({ queryKey: ['entrepriseProfile', user?.id] });
+      queryClient.invalidateQueries({ queryKey: ['entreprise', user?.id] });
 
-  const onSubmit = async (data: EntrepriseFormData) => {
-    const regions_operation = Array.from({ length: 3 }, (_, i) => {
-      const element = document.getElementById(`region-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const politiques_inclusion = Array.from({ length: 5 }, (_, i) => {
-      const element = document.getElementById(`politique-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const amenagements_disponibles = Array.from({ length: 5 }, (_, i) => {
-      const element = document.getElementById(`amenagement-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const partenariats = Array.from({ length: 3 }, (_, i) => {
-      const element = document.getElementById(`partenariat-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const updateData: Partial<PointEntreprise> = {
-      ...data,
-      regions_operation: regions_operation.length > 0 ? regions_operation : undefined,
-      politiques_inclusion: politiques_inclusion.length > 0 ? politiques_inclusion : undefined,
-      amenagements_disponibles: amenagements_disponibles.length > 0 ? amenagements_disponibles : undefined,
-      partenariats: partenariats.length > 0 ? partenariats : undefined,
-    }
-
-    updateMutation.mutate(updateData)
-  }
+      setTimeout(() => {
+        toast.success('Profil entreprise enregistré avec succès');
+      }, 100);
+    },
+    onError: (error: any) => {
+      // Affichage détaillé des erreurs
+      console.error('❌ Erreur complète:', error);
+      console.error('📦 Réponse data:', error.response?.data);
+      const data = error.response?.data;
+      if (data && typeof data === 'object') {
+        // Si le champ logo a une erreur spécifique
+        if (data.logo) {
+          const msg = Array.isArray(data.logo) ? data.logo[0] : data.logo;
+          toast.error(`Logo : ${msg}`);
+        } else {
+          // Prendre la première erreur rencontrée
+          const firstKey = Object.keys(data)[0];
+          const firstError = data[firstKey];
+          const message = Array.isArray(firstError) ? firstError[0] : String(firstError);
+          toast.error(`${firstKey} : ${message}`);
+        }
+      } else {
+        toast.error("Erreur lors de l'enregistrement");
+      }
+    },
+  });
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setLogoPreview(reader.result as string)
-        toast.success('Logo téléchargé avec succès')
-      }
-      reader.readAsDataURL(file)
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Le logo ne doit pas dépasser 2 MB');
+      return;
     }
+    setLogoFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setLogoPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const onSubmit = (data: EntrepriseFormData) => {
+    // Conversion { value: string }[] → string[]
+    const regions_operation      = fromFieldArray(data.regions_operation);
+    const politiques_inclusion   = fromFieldArray(data.politiques_inclusion);
+    const amenagements_disponibles = fromFieldArray(data.amenagements_disponibles);
+    const partenariats           = fromFieldArray(data.partenariats);
+
+    const formData = new FormData();
+
+    // Champs scalaires
+    formData.append('nom_entreprise',    data.nom_entreprise);
+    formData.append('secteur_activite',  data.secteur_activite);
+    formData.append('taille_entreprise', data.taille_entreprise);
+    formData.append('localisation_siege', data.localisation_siege);
+    formData.append('contact_rh',        data.contact_rh);
+    formData.append('email_contact',     data.email_contact);
+    formData.append('telephone_contact', data.telephone_contact);
+    formData.append('nb_embauches_ph',   String(data.nb_embauches_ph ?? 0));
+
+    if (data.description) formData.append('description', data.description);
+    if (data.site_web)    formData.append('site_web',    data.site_web);
+
+    // Tableaux (envoi sous forme de multiples entrées avec le même nom)
+    regions_operation.forEach(r      => formData.append('regions_operation', r));
+    politiques_inclusion.forEach(p   => formData.append('politiques_inclusion', p));
+    amenagements_disponibles.forEach(a => formData.append('amenagements_disponibles', a));
+    partenariats.forEach(p           => formData.append('partenariats', p));
+
+    // Si tableaux vides, envoyer une valeur vide pour réinitialisation
+    if (regions_operation.length === 0)       formData.append('regions_operation', '');
+    if (politiques_inclusion.length === 0)    formData.append('politiques_inclusion', '');
+    if (amenagements_disponibles.length === 0) formData.append('amenagements_disponibles', '');
+    if (partenariats.length === 0)            formData.append('partenariats', '');
+
+    // Logo
+    if (logoFile) {
+      formData.append('logo', logoFile);
+    }
+
+    mutation.mutate(formData);
+  };
+
+  const onSubmitError = () => {
+    toast.error('Veuillez remplir tous les champs obligatoires');
+  };
+
+  if (isLoading) return <LoadingSpinner />;
+
+  if (fetchError) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-red-500">Erreur lors du chargement du profil</p>
+        <Button variant="outline" onClick={() => window.location.reload()} className="mt-4">
+          Réessayer
+        </Button>
+      </div>
+    );
   }
 
-  if (isLoading) {
-    return <LoadingSpinner />
-  }
-
-  const scoreInclusivite = entreprise?.score_inclusivite || 0
+  const scoreInclusivite = entreprise?.score_inclusivite || 0;
+  const isPending = mutation.isPending;
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit, onSubmitError)} encType="multipart/form-data">
       <div className="space-y-6">
         {/* Statut validation */}
         {entreprise && (
@@ -198,7 +301,10 @@ const EntrepriseProfile: React.FC = () => {
                             Entreprise validée
                           </h3>
                           <p className="text-sm text-green-700 dark:text-green-400">
-                            Votre entreprise a été validée le {entreprise.date_validation ? new Date(entreprise.date_validation).toLocaleDateString('fr-FR') : ''}
+                            Votre entreprise a été validée le{' '}
+                            {entreprise.date_validation
+                              ? new Date(entreprise.date_validation).toLocaleDateString('fr-FR')
+                              : ''}
                           </p>
                         </div>
                       </>
@@ -241,27 +347,19 @@ const EntrepriseProfile: React.FC = () => {
                 <div className="text-4xl font-bold text-primary-600 dark:text-primary-400 mb-2">
                   {scoreInclusivite}
                 </div>
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Score d'inclusivité
-                </div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Score d'inclusivité</div>
               </div>
-
               <div className="text-center p-6 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 rounded-xl">
                 <div className="text-4xl font-bold text-green-600 dark:text-green-400 mb-2">
                   {entreprise?.nb_embauches_ph || 0}
                 </div>
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Embauches PH
-                </div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Embauches PH</div>
               </div>
-
               <div className="text-center p-6 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 rounded-xl">
                 <div className="text-4xl font-bold text-purple-600 dark:text-purple-400 mb-2">
                   {entreprise?.politiques_inclusion?.length || 0}
                 </div>
-                <div className="text-sm text-gray-600 dark:text-gray-400">
-                  Politiques inclusives
-                </div>
+                <div className="text-sm text-gray-600 dark:text-gray-400">Politiques inclusives</div>
               </div>
             </div>
 
@@ -315,6 +413,7 @@ const EntrepriseProfile: React.FC = () => {
                 </div>
                 <div>
                   <input
+                    ref={fileInputRef}
                     type="file"
                     id="logo-upload"
                     accept="image/*"
@@ -325,13 +424,13 @@ const EntrepriseProfile: React.FC = () => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => document.getElementById('logo-upload')?.click()}
+                    onClick={() => fileInputRef.current?.click()}
                     leftIcon={<Upload className="w-4 h-4" />}
                   >
                     Télécharger le logo
                   </Button>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                    PNG, JPG jusqu'à 2MB
+                    PNG, JPG jusqu'à 2 MB
                   </p>
                 </div>
               </div>
@@ -339,36 +438,34 @@ const EntrepriseProfile: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Input
-                label="Nom de l'entreprise"
+                label="Nom de l'entreprise *"
                 placeholder="Ex: TechCorp SA"
                 leftIcon={<Building className="w-5 h-5" />}
                 error={errors.nom_entreprise?.message}
                 {...register('nom_entreprise')}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
-
               <Select
-                label="Secteur d'activité"
+                label="Secteur d'activité *"
                 options={secteurOptions}
                 placeholder="Sélectionnez un secteur"
                 error={errors.secteur_activite?.message}
                 value={watch('secteur_activite')}
-                onChange={(value) => setValue('secteur_activite', value)}
-                disabled={isSubmitting}
+                onChange={(value) => setValue('secteur_activite', value, { shouldValidate: true })}
+                disabled={isPending}
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Select
-                label="Taille de l'entreprise"
+                label="Taille de l'entreprise *"
                 options={tailleOptions}
                 placeholder="Sélectionnez la taille"
                 error={errors.taille_entreprise?.message}
                 value={watch('taille_entreprise')}
-                onChange={(value) => setValue('taille_entreprise', value)}
-                disabled={isSubmitting}
+                onChange={(value) => setValue('taille_entreprise', value, { shouldValidate: true })}
+                disabled={isPending}
               />
-
               <Input
                 label="Nombre d'embauches PH"
                 type="number"
@@ -376,11 +473,11 @@ const EntrepriseProfile: React.FC = () => {
                 placeholder="0"
                 leftIcon={<Users className="w-5 h-5" />}
                 error={errors.nb_embauches_ph?.message}
-                {...register('nb_embauches_ph', { 
+                {...register('nb_embauches_ph', {
                   valueAsNumber: true,
-                  setValueAs: (v) => v === '' ? 0 : parseInt(v, 10)
+                  setValueAs: (v) => (v === '' ? 0 : parseInt(v, 10)),
                 })}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
             </div>
 
@@ -390,19 +487,18 @@ const EntrepriseProfile: React.FC = () => {
               rows={5}
               error={errors.description?.message}
               {...register('description')}
-              disabled={isSubmitting}
+              disabled={isPending}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Input
-                label="Localisation du siège"
+                label="Localisation du siège *"
                 placeholder="Ex: Cotonou, Bénin"
                 leftIcon={<MapPin className="w-5 h-5" />}
                 error={errors.localisation_siege?.message}
                 {...register('localisation_siege')}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
-
               <Input
                 label="Site web"
                 type="url"
@@ -410,24 +506,43 @@ const EntrepriseProfile: React.FC = () => {
                 leftIcon={<Globe className="w-5 h-5" />}
                 error={errors.site_web?.message}
                 {...register('site_web')}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
             </div>
 
+            {/* Régions d'opération */}
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                 Régions d'opération
               </h3>
               <div className="space-y-3">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Input
-                    key={index}
-                    id={`region-${index}`}
-                    placeholder={`Région ${index + 1}`}
-                    defaultValue={entreprise?.regions_operation?.[index] || ''}
-                    disabled={isSubmitting}
-                  />
+                {regionFields.map((field, index) => (
+                  <div key={field.id} className="flex items-center space-x-2">
+                    <Input
+                      {...register(`regions_operation.${index}.value`)}
+                      placeholder={`Région ${index + 1}`}
+                      disabled={isPending}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeRegion(index)}
+                      disabled={isPending}
+                    >
+                      Supprimer
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendRegion({ value: '' })}
+                  disabled={isPending}
+                >
+                  + Ajouter une région
+                </Button>
               </div>
             </div>
           </CardContent>
@@ -442,33 +557,31 @@ const EntrepriseProfile: React.FC = () => {
           </CardHeader>
           <CardContent className="space-y-6">
             <Input
-              label="Nom du contact RH"
+              label="Nom du contact RH *"
               placeholder="Ex: Jean Dupont"
               leftIcon={<Users className="w-5 h-5" />}
               error={errors.contact_rh?.message}
               {...register('contact_rh')}
-              disabled={isSubmitting}
+              disabled={isPending}
             />
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Input
-                label="Email de contact"
+                label="Email de contact *"
                 type="email"
                 placeholder="rh@entreprise.com"
                 leftIcon={<Mail className="w-5 h-5" />}
                 error={errors.email_contact?.message}
                 {...register('email_contact')}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
-
               <Input
-                label="Téléphone de contact"
+                label="Téléphone de contact *"
                 type="tel"
                 placeholder="+229 XX XX XX XX"
                 leftIcon={<Phone className="w-5 h-5" />}
                 error={errors.telephone_contact?.message}
                 {...register('telephone_contact')}
-                disabled={isSubmitting}
+                disabled={isPending}
               />
             </div>
           </CardContent>
@@ -485,57 +598,120 @@ const EntrepriseProfile: React.FC = () => {
             </div>
           </CardHeader>
           <CardContent className="space-y-6">
+            {/* Politiques inclusives */}
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                 Vos politiques inclusives
               </h3>
               <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Input
-                    key={index}
-                    id={`politique-${index}`}
-                    placeholder={`Politique inclusive ${index + 1}`}
-                    defaultValue={entreprise?.politiques_inclusion?.[index] || ''}
-                    disabled={isSubmitting}
-                    helperText={index === 0 ? "Ex: Politique de non-discrimination, Formation du personnel, etc." : undefined}
-                  />
+                {politiqueFields.map((field, index) => (
+                  <div key={field.id} className="flex items-center space-x-2">
+                    <Input
+                      {...register(`politiques_inclusion.${index}.value`)}
+                      placeholder={`Politique inclusive ${index + 1}`}
+                      disabled={isPending}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removePolitique(index)}
+                      disabled={isPending}
+                    >
+                      Supprimer
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendPolitique({ value: '' })}
+                  disabled={isPending}
+                >
+                  + Ajouter une politique
+                </Button>
+                <p className="text-xs text-gray-500 mt-1">
+                  Ex: Politique de non-discrimination, Formation du personnel, etc.
+                </p>
               </div>
             </div>
 
+            {/* Aménagements */}
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                 Aménagements disponibles
               </h3>
               <div className="space-y-3">
-                {Array.from({ length: 5 }).map((_, index) => (
-                  <Input
-                    key={index}
-                    id={`amenagement-${index}`}
-                    placeholder={`Aménagement ${index + 1}`}
-                    defaultValue={entreprise?.amenagements_disponibles?.[index] || ''}
-                    disabled={isSubmitting}
-                    helperText={index === 0 ? "Ex: Bureaux accessibles PMR, Interprète LSF, Horaires flexibles, etc." : undefined}
-                  />
+                {amenagementFields.map((field, index) => (
+                  <div key={field.id} className="flex items-center space-x-2">
+                    <Input
+                      {...register(`amenagements_disponibles.${index}.value`)}
+                      placeholder={`Aménagement ${index + 1}`}
+                      disabled={isPending}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeAmenagement(index)}
+                      disabled={isPending}
+                    >
+                      Supprimer
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendAmenagement({ value: '' })}
+                  disabled={isPending}
+                >
+                  + Ajouter un aménagement
+                </Button>
+                <p className="text-xs text-gray-500 mt-1">
+                  Ex: Bureaux accessibles PMR, Interprète LSF, Horaires flexibles, etc.
+                </p>
               </div>
             </div>
 
+            {/* Partenariats */}
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                 Partenariats & Certifications
               </h3>
               <div className="space-y-3">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Input
-                    key={index}
-                    id={`partenariat-${index}`}
-                    placeholder={`Partenariat ou certification ${index + 1}`}
-                    defaultValue={entreprise?.partenariats?.[index] || ''}
-                    disabled={isSubmitting}
-                    helperText={index === 0 ? "Ex: Label Diversité, Partenariat AGEFIPH, etc." : undefined}
-                  />
+                {partenariatFields.map((field, index) => (
+                  <div key={field.id} className="flex items-center space-x-2">
+                    <Input
+                      {...register(`partenariats.${index}.value`)}
+                      placeholder={`Partenariat ou certification ${index + 1}`}
+                      disabled={isPending}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removePartenariat(index)}
+                      disabled={isPending}
+                    >
+                      Supprimer
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendPartenariat({ value: '' })}
+                  disabled={isPending}
+                >
+                  + Ajouter un partenariat
+                </Button>
+                <p className="text-xs text-gray-500 mt-1">
+                  Ex: Label Diversité, Partenariat AGEFIPH, etc.
+                </p>
               </div>
             </div>
           </CardContent>
@@ -553,24 +729,24 @@ const EntrepriseProfile: React.FC = () => {
             <Button
               type="button"
               variant="outline"
-              onClick={() => window.history.back()}
-              disabled={isSubmitting}
+              onClick={() => navigate(-1)}
+              disabled={isPending}
             >
               Annuler
             </Button>
             <Button
               type="submit"
-              loading={isSubmitting}
-              disabled={isSubmitting}
+              loading={isPending}
+              disabled={isPending}
               leftIcon={<CheckCircle className="w-4 h-4" />}
             >
-              Enregistrer les modifications
+              {entreprise ? 'Mettre à jour' : 'Créer le profil'}
             </Button>
           </div>
         </div>
       </div>
     </form>
-  )
-}
+  );
+};
 
-export default EntrepriseProfile
+export default EntrepriseProfile;

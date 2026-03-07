@@ -1,12 +1,14 @@
 import React, { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { 
   Calendar,
   AlertCircle,
-  CheckCircle
+  CheckCircle,
+  Plus,
+  Trash2
 } from 'lucide-react'
 import { userService } from '@/services/api/userService'
 import Button from '@/components/common/Button'
@@ -19,10 +21,16 @@ import LoadingSpinner from '@/components/common/LoadingSpinner'
 import { toast } from 'react-hot-toast'
 import { ProfilHandicap } from '@/types/user.types'
 
+// Schéma avec des tableaux d'objets pour useFieldArray
+const besoinSchema = z.object({ value: z.string() })
+
 const handicapSchema = z.object({
   type_handicap: z.string().min(1, 'Type de handicap requis'),
   nom_handicap: z.string().min(1, 'Nom du handicap requis'),
   date_diagnostic: z.string().optional(),
+  besoins_adaptation: z.array(besoinSchema).default([]),
+  capacites_autonomes: z.array(besoinSchema).default([]),
+  capacites_motrices: z.array(besoinSchema).default([]),
   condition_medicale: z.string().optional(),
   traitements: z.string().optional(),
   commentaires: z.string().optional(),
@@ -30,6 +38,13 @@ const handicapSchema = z.object({
 })
 
 type HandicapFormData = z.infer<typeof handicapSchema>
+
+// Fonctions de conversion entre tableau de strings et tableau d'objets
+const toFieldArray = (arr: string[] = []): { value: string }[] =>
+  arr.map((value) => ({ value }))
+
+const fromFieldArray = (arr: { value: string }[]): string[] =>
+  arr.map((item) => item.value).filter(Boolean)
 
 const typeHandicapOptions = [
   { value: 'moteur', label: 'Handicap moteur' },
@@ -70,21 +85,46 @@ const HandicapProfile: React.FC = () => {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
+    control,
     setValue,
+    watch,
     reset,
   } = useForm<HandicapFormData>({
     resolver: zodResolver(handicapSchema),
     defaultValues: {
       niveau_autonomie: 5,
+      besoins_adaptation: [],
+      capacites_autonomes: [],
+      capacites_motrices: [],
     },
   })
 
+  // useFieldArray pour chaque liste
+  const { fields: besoinFields, append: appendBesoin, remove: removeBesoin } = useFieldArray({
+    control,
+    name: 'besoins_adaptation',
+  })
+
+  const { fields: capaciteAutoFields, append: appendCapaciteAuto, remove: removeCapaciteAuto } = useFieldArray({
+    control,
+    name: 'capacites_autonomes',
+  })
+
+  const { fields: capaciteMotriceFields, append: appendCapaciteMotrice, remove: removeCapaciteMotrice } = useFieldArray({
+    control,
+    name: 'capacites_motrices',
+  })
+
+  // Initialisation avec les données existantes
   useEffect(() => {
     if (profil) {
       reset({
         type_handicap: profil.type_handicap || '',
         nom_handicap: profil.nom_handicap || '',
         date_diagnostic: profil.date_diagnostic || '',
+        besoins_adaptation: toFieldArray(profil.besoins_adaptation),
+        capacites_autonomes: toFieldArray(profil.capacites_autonomes),
+        capacites_motrices: toFieldArray(profil.capacites_motrices),
         condition_medicale: profil.condition_medicale || '',
         traitements: profil.traitements || '',
         commentaires: profil.commentaires || '',
@@ -94,26 +134,17 @@ const HandicapProfile: React.FC = () => {
   }, [profil, reset])
 
   const onSubmit = async (data: HandicapFormData) => {
-    const besoins_adaptation = Array.from({ length: 3 }, (_, i) => {
-      const element = document.getElementById(`besoin-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const capacites_autonomes = Array.from({ length: 3 }, (_, i) => {
-      const element = document.getElementById(`capacite-auto-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
-    const capacites_motrices = Array.from({ length: 3 }, (_, i) => {
-      const element = document.getElementById(`capacite-motrice-${i}`) as HTMLInputElement
-      return element?.value || ''
-    }).filter(Boolean)
-
     const updateData: Partial<ProfilHandicap> = {
-      ...data,
-      besoins_adaptation: besoins_adaptation.length > 0 ? besoins_adaptation : undefined,
-      capacites_autonomes: capacites_autonomes.length > 0 ? capacites_autonomes : undefined,
-      capacites_motrices: capacites_motrices.length > 0 ? capacites_motrices : undefined,
+      type_handicap: data.type_handicap,
+      nom_handicap: data.nom_handicap,
+      date_diagnostic: data.date_diagnostic,
+      besoins_adaptation: fromFieldArray(data.besoins_adaptation),
+      capacites_autonomes: fromFieldArray(data.capacites_autonomes),
+      capacites_motrices: fromFieldArray(data.capacites_motrices),
+      condition_medicale: data.condition_medicale,
+      traitements: data.traitements,
+      commentaires: data.commentaires,
+      niveau_autonomie: data.niveau_autonomie,
     }
 
     updateMutation.mutate(updateData)
@@ -154,11 +185,11 @@ const HandicapProfile: React.FC = () => {
     <form onSubmit={handleSubmit(onSubmit)}>
       <div className="space-y-6">
         <Card>
-            <CardHeader title="Informations sur le handicap">
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    Ces informations nous aident à adapter nos services à vos besoins spécifiques
-                </p>
-            </CardHeader>
+          <CardHeader title="Informations sur le handicap">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+              Ces informations nous aident à adapter nos services à vos besoins spécifiques
+            </p>
+          </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Select
@@ -166,7 +197,7 @@ const HandicapProfile: React.FC = () => {
                 options={typeHandicapOptions}
                 placeholder="Sélectionnez un type"
                 error={errors.type_handicap?.message}
-                value={profil?.type_handicap || ''}
+                value={watch('type_handicap')}
                 onChange={(value) => setValue('type_handicap', value)}
                 disabled={isSubmitting}
               />
@@ -195,60 +226,120 @@ const HandicapProfile: React.FC = () => {
               placeholder="Sélectionnez un niveau"
               helperText="Évaluez votre niveau d'autonomie de 1 (faible) à 10 (élevé)"
               error={errors.niveau_autonomie?.message}
-              value={profil?.niveau_autonomie?.toString() || '5'}
+              value={watch('niveau_autonomie').toString()}
               onChange={(value) => setValue('niveau_autonomie', parseInt(value, 10))}
               disabled={isSubmitting}
             />
 
+            {/* Besoins d'adaptation */}
             <div>
               <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                 Besoins d'adaptation
               </h3>
               <div className="space-y-3">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Input
-                    key={index}
-                    id={`besoin-${index}`}
-                    placeholder={`Besoin d'adaptation ${index + 1}`}
-                    defaultValue={profil?.besoins_adaptation?.[index] || ''}
-                    disabled={isSubmitting}
-                  />
+                {besoinFields.map((field, index) => (
+                  <div key={field.id} className="flex items-center space-x-2">
+                    <Input
+                      {...register(`besoins_adaptation.${index}.value`)}
+                      placeholder={`Besoin d'adaptation ${index + 1}`}
+                      disabled={isSubmitting}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeBesoin(index)}
+                      disabled={isSubmitting}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
                 ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => appendBesoin({ value: '' })}
+                  disabled={isSubmitting}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Ajouter un besoin
+                </Button>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Capacités autonomes */}
               <div>
                 <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                   Capacités autonomes
                 </h3>
                 <div className="space-y-3">
-                  {Array.from({ length: 3 }).map((_, index) => (
-                    <Input
-                      key={index}
-                      id={`capacite-auto-${index}`}
-                      placeholder={`Capacité autonome ${index + 1}`}
-                      defaultValue={profil?.capacites_autonomes?.[index] || ''}
-                      disabled={isSubmitting}
-                    />
+                  {capaciteAutoFields.map((field, index) => (
+                    <div key={field.id} className="flex items-center space-x-2">
+                      <Input
+                        {...register(`capacites_autonomes.${index}.value`)}
+                        placeholder={`Capacité autonome ${index + 1}`}
+                        disabled={isSubmitting}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeCapaciteAuto(index)}
+                        disabled={isSubmitting}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
                   ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => appendCapaciteAuto({ value: '' })}
+                    disabled={isSubmitting}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Ajouter une capacité
+                  </Button>
                 </div>
               </div>
 
+              {/* Capacités motrices */}
               <div>
                 <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
                   Capacités motrices
                 </h3>
                 <div className="space-y-3">
-                  {Array.from({ length: 3 }).map((_, index) => (
-                    <Input
-                      key={index}
-                      id={`capacite-motrice-${index}`}
-                      placeholder={`Capacité motrice ${index + 1}`}
-                      defaultValue={profil?.capacites_motrices?.[index] || ''}
-                      disabled={isSubmitting}
-                    />
+                  {capaciteMotriceFields.map((field, index) => (
+                    <div key={field.id} className="flex items-center space-x-2">
+                      <Input
+                        {...register(`capacites_motrices.${index}.value`)}
+                        placeholder={`Capacité motrice ${index + 1}`}
+                        disabled={isSubmitting}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeCapaciteMotrice(index)}
+                        disabled={isSubmitting}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
                   ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => appendCapaciteMotrice({ value: '' })}
+                    disabled={isSubmitting}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Ajouter une capacité
+                  </Button>
                 </div>
               </div>
             </div>

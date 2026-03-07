@@ -130,8 +130,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }
 
+
   const changePassword = async (oldPassword: string, newPassword: string) => {
     try {
+      
       await authService.changePassword(oldPassword, newPassword)
       toast.success('Mot de passe changé avec succès')
     } catch (error: any) {

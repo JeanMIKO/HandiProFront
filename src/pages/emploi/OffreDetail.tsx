@@ -34,6 +34,24 @@ import { motion } from 'framer-motion'
 import { formatDate } from '@/utils/helpers'
 import { OffreEmploi, AmenagementPoste } from '@/types/emploi.types'
 
+// Fonctions utilitaires pour sécuriser les champs JSON
+const ensureArray = (value: any): any[] => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  if (value && typeof value === 'object') {
+    // Si c'est un objet, on prend ses valeurs (peu probable, mais sécurité)
+    return Object.values(value);
+  }
+  return [];
+};
+
 const OffreDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -126,6 +144,13 @@ const OffreDetail: React.FC = () => {
 
   const isExpired = checkIfExpired(offre)
   const daysRemaining = offre.date_limite ? calculateDaysRemaining(offre.date_limite) : null
+
+  // Sécurisation des listes
+  const avantagesArray = ensureArray(offre.avantages);
+  const competencesRequisesArray = ensureArray(offre.competences_requises);
+  const competencesSouhaiteesArray = ensureArray(offre.competences_souhaitees);
+  const amenagementsArray = offre.amenagements || []; // déjà tableau d'objets
+  const politiquesInclusionArray = ensureArray(offre.entreprise_details?.politiques_inclusion);
 
   return (
     <div className="space-y-6">
@@ -328,7 +353,7 @@ const OffreDetail: React.FC = () => {
           <TabsTrigger value="description">Description</TabsTrigger>
           <TabsTrigger value="competences">Compétences</TabsTrigger>
           <TabsTrigger value="amenagements">
-            Aménagements ({offre.amenagements?.length || 0})
+            Aménagements ({amenagementsArray.length})
           </TabsTrigger>
           <TabsTrigger value="entreprise">L'entreprise</TabsTrigger>
         </TabsList>
@@ -350,11 +375,11 @@ const OffreDetail: React.FC = () => {
                 </>
               )}
 
-              {offre.avantages && offre.avantages.length > 0 && (
+              {avantagesArray.length > 0 && (
                 <>
                   <h3 className="text-xl font-semibold mt-8 mb-4">Avantages</h3>
                   <ul className="list-disc list-inside space-y-2">
-                    {offre.avantages.map((avantage: string, index: number) => (
+                    {avantagesArray.map((avantage: string, index: number) => (
                       <li key={index} className="text-gray-600 dark:text-gray-300">
                         {avantage}
                       </li>
@@ -383,14 +408,14 @@ const OffreDetail: React.FC = () => {
         <TabsContent value="competences">
           <Card>
             <CardContent className="p-6 space-y-6">
-              {offre.competences_requises && offre.competences_requises.length > 0 && (
+              {competencesRequisesArray.length > 0 && (
                 <div>
                   <h3 className="text-xl font-semibold mb-4 flex items-center">
                     <CheckCircle className="w-6 h-6 text-green-500 mr-2" />
                     Compétences requises
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {offre.competences_requises.map((competence: string, index: number) => (
+                    {competencesRequisesArray.map((competence: string, index: number) => (
                       <Badge key={index} variant="success" size="md">
                         {competence}
                       </Badge>
@@ -399,14 +424,14 @@ const OffreDetail: React.FC = () => {
                 </div>
               )}
 
-              {offre.competences_souhaitees && offre.competences_souhaitees.length > 0 && (
+              {competencesSouhaiteesArray.length > 0 && (
                 <div>
                   <h3 className="text-xl font-semibold mb-4 flex items-center">
                     <Award className="w-6 h-6 text-blue-500 mr-2" />
                     Compétences souhaitées (bonus)
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {offre.competences_souhaitees.map((competence: string, index: number) => (
+                    {competencesSouhaiteesArray.map((competence: string, index: number) => (
                       <Badge key={index} variant="secondary" size="md">
                         {competence}
                       </Badge>
@@ -421,12 +446,12 @@ const OffreDetail: React.FC = () => {
         <TabsContent value="amenagements">
           <Card>
             <CardContent className="p-6">
-              {offre.amenagements && offre.amenagements.length > 0 ? (
+              {amenagementsArray.length > 0 ? (
                 <div className="space-y-6">
                   <p className="text-gray-600 dark:text-gray-400 mb-6">
                     Cette entreprise propose les aménagements suivants pour faciliter votre intégration :
                   </p>
-                  {offre.amenagements.map((amenagement: AmenagementPoste, index: number) => (
+                  {amenagementsArray.map((amenagement: AmenagementPoste, index: number) => (
                     <motion.div
                       key={amenagement.id}
                       initial={{ opacity: 0, x: -20 }}
@@ -571,11 +596,11 @@ const OffreDetail: React.FC = () => {
                 </div>
               </div>
 
-              {offre.entreprise_details?.politiques_inclusion && offre.entreprise_details.politiques_inclusion.length > 0 && (
+              {politiquesInclusionArray.length > 0 && (
                 <div>
                   <h4 className="font-semibold mb-3">Politiques d'inclusion</h4>
                   <div className="flex flex-wrap gap-2">
-                    {offre.entreprise_details.politiques_inclusion.map((politique: string, index: number) => (
+                    {politiquesInclusionArray.map((politique: string, index: number) => (
                       <Badge key={index} variant="success" size="sm">
                         <CheckCircle className="w-3 h-3 mr-1" />
                         {politique}

@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { motion } from 'framer-motion'
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Users,
@@ -13,232 +13,311 @@ import {
   BarChart3,
   MessageSquare,
   Shield,
-} from 'lucide-react'
-import { useLocation } from 'react-router-dom'
-import { useAuth } from '@/contexts/AuthContext' 
-import { usePermissions } from '@/hooks/usePermissions' 
-import SidebarItem from './SidebarItem'
-import { cn } from '@/utils/helpers'
+  Upload,
+  Target,
+  TrendingUp,
+  CheckCircle,
+  Building,
+  FileCheck,
+  Bell,
+  Download,
+  UserCheck,
+  Send,
+} from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
+import { usePermissions } from '@/hooks/usePermissions';
+import SidebarItem from './SidebarItem';
+import { cn } from '@/utils/helpers';
+import { ROUTES } from '@/config/routes';
 
 const Sidebar: React.FC = () => {
-  const [collapsed, setCollapsed] = useState(false)
-  const { user } = useAuth()
-  const { isPatient, isTherapeute, isEntreprise, isAdmin } = usePermissions()
-  const location = useLocation()
+  const [collapsed, setCollapsed] = useState(false);
+  const { user } = useAuth();
+  const { isPatient, isTherapeute, isEntreprise, isAdmin } = usePermissions();
+  const location = useLocation();
 
   const patientMenu = [
     {
       title: 'Tableau de bord',
       icon: LayoutDashboard,
-      href: '/dashboard',
-      active: location.pathname === '/dashboard',
+      href: ROUTES.DASHBOARD,
+      active: location.pathname === ROUTES.DASHBOARD,
     },
     {
       title: 'Mon profil médical',
       icon: Users,
-      href: '/profil/handicap',
-      active: location.pathname.startsWith('/profil/handicap'),
+      href: ROUTES.PROFILE_HANDICAP,
+      active: location.pathname === ROUTES.PROFILE_HANDICAP,
     },
     {
       title: 'Mon profil professionnel',
       icon: Briefcase,
-      href: '/profil/professionnel',
-      active: location.pathname.startsWith('/profil/professionnel'),
+      href: ROUTES.PROFILE_PROFESSIONNEL,
+      active: location.pathname === ROUTES.PROFILE_PROFESSIONNEL,
     },
     {
       title: 'Mes programmes',
       icon: Activity,
-      href: '/reeducation/mes-programmes',
-      active: location.pathname.startsWith('/reeducation/mes-programmes'),
+      href: ROUTES.MES_PROGRAMMES,
+      active: location.pathname === ROUTES.MES_PROGRAMMES,
     },
     {
       title: 'Exercices du jour',
-      icon: Video,
-      href: '/reeducation/exercices/aujourdhui',
-      active: location.pathname === '/reeducation/exercices/aujourdhui',
+      icon: Target,
+      href: ROUTES.EXERCICES_AUJOURDHUI,
+      active: location.pathname === ROUTES.EXERCICES_AUJOURDHUI,
+    },
+    {
+      title: 'Ma progression',
+      icon: TrendingUp,
+      href: ROUTES.PROGRESSION_PATIENT,
+      active: location.pathname === ROUTES.PROGRESSION_PATIENT,
     },
     {
       title: 'Offres d\'emploi',
       icon: Briefcase,
-      href: '/emploi/offres',
-      active: location.pathname.startsWith('/emploi/offres'),
+      href: ROUTES.OFFRES_LIST,
+      active: location.pathname.startsWith('/emploi/offres') && !location.pathname.includes('/creer'),
     },
     {
       title: 'Mes candidatures',
       icon: FileText,
-      href: '/emploi/candidatures',
-      active: location.pathname.startsWith('/emploi/candidatures'),
+      href: ROUTES.MES_CANDIDATURES,   
+      active: location.pathname === ROUTES.MES_CANDIDATURES,
     },
     {
-      title: 'Messagerie',
-      icon: MessageSquare,
-      href: '/messagerie',
-      active: location.pathname.startsWith('/messagerie'),
+      title: 'Documents',
+      icon: Upload,
+      href: ROUTES.UPLOAD_DOCUMENTS,
+      active: location.pathname === ROUTES.UPLOAD_DOCUMENTS,
+    },
+    {
+      title: 'Notifications',
+      icon: Bell,
+      href: ROUTES.PREFERENCES_NOTIFICATIONS,
+      active: location.pathname === ROUTES.PREFERENCES_NOTIFICATIONS,
     },
     {
       title: 'Paramètres',
       icon: Settings,
-      href: '/parametres',
+      href: ROUTES.PARAMETRES,
       active: location.pathname.startsWith('/parametres'),
     },
-  ]
+  ];
 
   const therapeuteMenu = [
     {
       title: 'Tableau de bord',
       icon: LayoutDashboard,
-      href: '/dashboard',
-      active: location.pathname === '/dashboard',
+      href: ROUTES.DASHBOARD,
+      active: location.pathname === ROUTES.DASHBOARD,
     },
     {
       title: 'Mon profil',
       icon: Users,
-      href: '/profil/therapeute',
-      active: location.pathname.startsWith('/profil/therapeute'),
+      href: ROUTES.PROFILE_THERAPEUTE,
+      active: location.pathname === ROUTES.PROFILE_THERAPEUTE,
     },
     {
       title: 'Mes patients',
-      icon: Users,
-      href: '/patients',
-      active: location.pathname.startsWith('/patients'),
+      icon: UserCheck,
+      href: ROUTES.SUIVI_PATIENTS,
+      active: location.pathname === ROUTES.SUIVI_PATIENTS,
+    },
+    {
+      title: 'Créer un programme',
+      icon: Activity,
+      href: ROUTES.PROGRAMME_CREATE,
+      active: location.pathname === ROUTES.PROGRAMME_CREATE,
     },
     {
       title: 'Programmes',
       icon: Activity,
-      href: '/reeducation/programmes',
-      active: location.pathname.startsWith('/reeducation/programmes'),
+      href: ROUTES.PROGRAMMES_LIST,
+      active: location.pathname.startsWith('/reeducation/programmes') && !location.pathname.includes('/creer'),
     },
     {
       title: 'Exercices',
       icon: Video,
-      href: '/reeducation/exercices',
-      active: location.pathname.startsWith('/reeducation/exercices'),
+      href: ROUTES.EXERCICES_LIST,
+      active: location.pathname.startsWith('/reeducation/exercices') && !location.pathname.includes('/upload'),
+    },
+    {
+      title: 'Créer un exercice',
+      icon: Upload,
+      href: ROUTES.EXERCICE_UPLOAD,
+      active: location.pathname === ROUTES.EXERCICE_UPLOAD,
+    },
+    {
+      title: 'Attribuer un programme',
+      icon: CheckCircle,
+      href: ROUTES.ATTRIBUTION_PROGRAMME,
+      active: location.pathname === ROUTES.ATTRIBUTION_PROGRAMME,
     },
     {
       title: 'Statistiques',
       icon: BarChart3,
-      href: '/statistiques',
-      active: location.pathname.startsWith('/statistiques'),
+      href: ROUTES.STATISTIQUES,
+      active: location.pathname === ROUTES.STATISTIQUES,
     },
     {
-      title: 'Messagerie',
-      icon: MessageSquare,
-      href: '/messagerie',
-      active: location.pathname.startsWith('/messagerie'),
+      title: 'Documents',
+      icon: Upload,
+      href: ROUTES.UPLOAD_DOCUMENTS,
+      active: location.pathname === ROUTES.UPLOAD_DOCUMENTS,
+    },
+    {
+      title: 'Notifications',
+      icon: Bell,
+      href: ROUTES.PREFERENCES_NOTIFICATIONS,
+      active: location.pathname === ROUTES.PREFERENCES_NOTIFICATIONS,
     },
     {
       title: 'Paramètres',
       icon: Settings,
-      href: '/parametres',
+      href: ROUTES.PARAMETRES,
       active: location.pathname.startsWith('/parametres'),
     },
-  ]
+  ];
 
   const entrepriseMenu = [
     {
       title: 'Tableau de bord',
       icon: LayoutDashboard,
-      href: '/dashboard',
-      active: location.pathname === '/dashboard',
+      href: ROUTES.DASHBOARD,
+      active: location.pathname === ROUTES.DASHBOARD,
     },
     {
       title: 'Profil entreprise',
-      icon: Briefcase,
-      href: '/entreprise/profil',
-      active: location.pathname.startsWith('/entreprise/profil'),
+      icon: Building,
+      href: ROUTES.ENTREPRISE_PROFILE,
+      active: location.pathname === ROUTES.ENTREPRISE_PROFILE,
     },
+    {
+      title: 'Publier une offre',
+      icon: FileText,
+      href: ROUTES.OFFRES_CREATE,
+      active: location.pathname === ROUTES.OFFRES_CREATE,
+    },
+   
     {
       title: 'Offres d\'emploi',
       icon: Briefcase,
-      href: '/emploi/offres',
-      active: location.pathname.startsWith('/emploi/offres'),
+      href: ROUTES.OFFRES_LIST,
+      active: location.pathname.startsWith('/emploi/offres') && !location.pathname.includes('/creer') && !location.pathname.includes('/mes-offres'),
     },
     {
-      title: 'Candidatures',
-      icon: FileText,
-      href: '/emploi/candidatures',
-      active: location.pathname.startsWith('/emploi/candidatures'),
+      title: 'Gérer candidatures',
+      icon: Users,
+      href: ROUTES.CANDIDATURES_GERER,
+      active: location.pathname === ROUTES.CANDIDATURES_GERER,
     },
     {
       title: 'Statistiques',
       icon: BarChart3,
-      href: '/statistiques',
-      active: location.pathname.startsWith('/statistiques'),
+      href: ROUTES.STATISTIQUES,
+      active: location.pathname === ROUTES.STATISTIQUES,
+    },
+   
+    {
+      title: 'Notifications',
+      icon: Bell,
+      href: ROUTES.PREFERENCES_NOTIFICATIONS,
+      active: location.pathname === ROUTES.PREFERENCES_NOTIFICATIONS,
     },
     {
       title: 'Paramètres',
       icon: Settings,
-      href: '/parametres',
+      href: ROUTES.PARAMETRES,
       active: location.pathname.startsWith('/parametres'),
     },
-  ]
+  ];
 
   const adminMenu = [
     {
       title: 'Tableau de bord',
       icon: LayoutDashboard,
-      href: '/admin',
-      active: location.pathname === '/admin',
+      href: ROUTES.ADMIN_DASHBOARD,
+      active: location.pathname === ROUTES.ADMIN_DASHBOARD,
     },
     {
       title: 'Utilisateurs',
       icon: Users,
-      href: '/admin/utilisateurs',
-      active: location.pathname.startsWith('/admin/utilisateurs'),
+      href: ROUTES.ADMIN_USERS,
+      active: location.pathname === ROUTES.ADMIN_USERS,
     },
     {
       title: 'Entreprises',
-      icon: Briefcase,
-      href: '/admin/entreprises',
-      active: location.pathname.startsWith('/admin/entreprises'),
+      icon: Building,
+      href: ROUTES.ADMIN_ENTREPRISES,
+      active: location.pathname === ROUTES.ADMIN_ENTREPRISES,
     },
     {
       title: 'Thérapeutes',
-      icon: Users,
-      href: '/admin/therapeutes',
-      active: location.pathname.startsWith('/admin/therapeutes'),
+      icon: UserCheck,
+      href: ROUTES.ADMIN_THERAPEUTES,
+      active: location.pathname === ROUTES.ADMIN_THERAPEUTES,
+    },
+    {
+      title: 'Validation comptes',
+      icon: Shield,
+      href: ROUTES.ADMIN_VALIDATION,
+      active: location.pathname === ROUTES.ADMIN_VALIDATION,
     },
     {
       title: 'Programmes',
       icon: Activity,
-      href: '/admin/programmes',
-      active: location.pathname.startsWith('/admin/programmes'),
+      href: ROUTES.ADMIN_PROGRAMMES,
+      active: location.pathname === ROUTES.ADMIN_PROGRAMMES,
+    },
+    {
+      title: 'Exercices',
+      icon: Video,
+      href: ROUTES.EXERCICES_LIST,
+      active: location.pathname === ROUTES.EXERCICES_LIST,
     },
     {
       title: 'Offres d\'emploi',
       icon: Briefcase,
-      href: '/admin/offres',
-      active: location.pathname.startsWith('/admin/offres'),
+      href: ROUTES.ADMIN_OFFRES,
+      active: location.pathname === ROUTES.ADMIN_OFFRES,
     },
     {
-      title: 'Validation',
-      icon: Shield,
-      href: '/admin/validation',
-      active: location.pathname.startsWith('/admin/validation'),
+      title: 'Candidatures',
+      icon: FileCheck,
+      href: ROUTES.CANDIDATURES_GERER,
+      active: location.pathname === ROUTES.CANDIDATURES_GERER,
     },
     {
       title: 'Statistiques',
       icon: BarChart3,
-      href: '/admin/statistiques',
-      active: location.pathname.startsWith('/admin/statistiques'),
+      href: ROUTES.ADMIN_STATISTIQUES,
+      active: location.pathname === ROUTES.ADMIN_STATISTIQUES,
+    },
+    {
+      title: 'Import/Export',
+      icon: Download,
+      href: ROUTES.ADMIN_IMPORT_EXPORT,
+      active: location.pathname === ROUTES.ADMIN_IMPORT_EXPORT,
     },
     {
       title: 'Paramètres',
       icon: Settings,
-      href: '/admin/parametres',
-      active: location.pathname.startsWith('/admin/parametres'),
+      href: ROUTES.ADMIN_PARAMETRES,
+      active: location.pathname === ROUTES.ADMIN_PARAMETRES,
     },
-  ]
+  ];
 
   const getMenu = () => {
-    if (isAdmin()) return adminMenu
-    if (isPatient()) return patientMenu
-    if (isTherapeute()) return therapeuteMenu
-    if (isEntreprise()) return entrepriseMenu
-    return []
-  }
+    if (isAdmin()) return adminMenu;
+    if (isPatient()) return patientMenu;
+    if (isTherapeute()) return therapeuteMenu;
+    if (isEntreprise()) return entrepriseMenu;
+    return [];
+  };
 
-  const menuItems = getMenu()
+  const menuItems = getMenu();
 
   return (
     <motion.aside
@@ -306,7 +385,7 @@ const Sidebar: React.FC = () => {
         )}
       </div>
     </motion.aside>
-  )
-}
+  );
+};
 
-export default Sidebar
+export default Sidebar;

@@ -29,15 +29,21 @@ export const emploiService = {
     return apiClient.get(`/api/emploi/entreprises/${id}/`)
   },
 
-  async createEntreprise(data: Partial<PointEntreprise>): Promise<PointEntreprise> {
+  async createEntreprise(data: Partial<PointEntreprise> | FormData): Promise<PointEntreprise> {
     return apiClient.post('/api/emploi/entreprises/', data)
   },
 
-  async updateEntreprise(id: string, data: Partial<PointEntreprise>): Promise<PointEntreprise> {
+  async updateEntreprise(id: string, data: Partial<PointEntreprise> | FormData): Promise<PointEntreprise> {
     return apiClient.put(`/api/emploi/entreprises/${id}/`, data)
   },
 
-  // Offres d'emploi
+  async getEntrepriseStats(entrepriseId?: string): Promise<any> {
+    const url = entrepriseId 
+      ? `/api/emploi/entreprises/${entrepriseId}/stats/`
+      : '/api/emploi/entreprises/stats/';
+    return apiClient.get(url);
+  },
+
   async getOffres(params?: OffreSearchParams): Promise<{ results: OffreEmploi[]; count: number }> {
     const queryParams = new URLSearchParams()
     if (params) {
@@ -151,4 +157,32 @@ export const emploiService = {
       feedback,
     })
   },
-}
+
+  async uploadCV(file: File): Promise<{ url: string }> {
+    const formData = new FormData();
+    formData.append('cv_file', file);
+    return apiClient.post('/api/emploi/candidatures/upload_cv/', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+
+  // Upload de documents supplémentaires
+  async uploadDocuments(files: File[]): Promise<{ urls: string[] }> {
+    const formData = new FormData();
+    files.forEach((file, index) => {
+      formData.append(`document_${index}`, file);
+    });
+    return apiClient.post('/api/emploi/candidatures/upload_documents/', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+  },
+
+  // Calculer le score de matching
+  async calculateMatchingScore(offreId: string, candidatId: string): Promise<{ score: number }> {
+    return apiClient.get(`/api/emploi/offres/${offreId}/matching_score/${candidatId}/`);
+  },
+};

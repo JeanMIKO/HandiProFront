@@ -21,6 +21,7 @@ import { Card, CardContent } from '@/components/common/Card'
 import LoadingSpinner from '@/components/common/LoadingSpinner'
 import EmptyState from '@/components/common/EmptyState'
 
+// Interfaces mises à jour pour correspondre aux réponses réelles des API
 interface ReeducationStats {
   progression_actuelle?: number;
   exercices_aujourdhui?: number;
@@ -33,10 +34,12 @@ interface ReeducationStats {
 }
 
 interface EmploiStats {
-  candidatures_total?: number;
   score_inclusivite?: number;
   offres_actives?: number;
+  candidatures_total?: number;
   score_matching_moyen?: number;
+  nb_embauches_ph?: number;
+  offres_total?: number;
 }
 
 interface UserStats {
@@ -53,7 +56,6 @@ const Dashboard: React.FC = () => {
     enabled: !!user
   })
 
-
   const { data: reeducationStats, isLoading: reeducationLoading } = useQuery({
     queryKey: ['reeducationStats', user?.id],
     queryFn: () => reeducationService.getStatistiques(),
@@ -68,6 +70,7 @@ const Dashboard: React.FC = () => {
 
   const isLoading = statsLoading || reeducationLoading || emploiLoading
 
+  // Données mockées pour le graphique et activités (à remplacer plus tard par des données réelles)
   const progressionData = [
     { date: '2024-01-01', value: 20 },
     { date: '2024-01-08', value: 35 },
@@ -122,6 +125,7 @@ const Dashboard: React.FC = () => {
     return <LoadingSpinner />
   }
 
+  // Patient
   if (isPatient()) {
     return (
       <div className="space-y-8">
@@ -134,7 +138,6 @@ const Dashboard: React.FC = () => {
           </p>
         </div>
 
-        {/* Stats cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <StatsCard
             title="Progression globale"
@@ -177,7 +180,6 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* Charts and activity */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           <ProgressChart
             data={progressionData}
@@ -194,7 +196,6 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* Quick actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card hoverable clickable onClick={() => window.location.href = '/reeducation/exercices/aujourdhui'}>
             <CardContent className="flex items-center space-x-4">
@@ -248,6 +249,7 @@ const Dashboard: React.FC = () => {
     )
   }
 
+  // Thérapeute
   if (isTherapeute()) {
     return (
       <div className="space-y-8">
@@ -300,7 +302,6 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* Quick actions for therapists */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card hoverable clickable onClick={() => window.location.href = '/reeducation/programmes'}>
             <CardContent>
@@ -339,6 +340,7 @@ const Dashboard: React.FC = () => {
     )
   }
 
+  // Entreprise
   if (isEntreprise()) {
     return (
       <div className="space-y-8">
@@ -387,9 +389,8 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* Quick actions for companies */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card hoverable clickable onClick={() => window.location.href = '/emploi/offres'}>
+          <Card hoverable clickable onClick={() => window.location.href = '/emploi/offres/creer'}>
             <CardContent>
               <h3 className="font-medium text-gray-900 dark:text-white mb-2">
                 Publier une offre
@@ -426,6 +427,7 @@ const Dashboard: React.FC = () => {
     )
   }
 
+  // Admin
   if (isAdmin()) {
     return (
       <div className="space-y-8">
@@ -469,7 +471,6 @@ const Dashboard: React.FC = () => {
           />
         </div>
 
-        {/* Admin quick actions */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <Card hoverable clickable onClick={() => window.location.href = '/admin/validation'}>
             <CardContent>

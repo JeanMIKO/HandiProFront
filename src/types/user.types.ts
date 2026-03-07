@@ -140,3 +140,16 @@ export interface AuthContextType {
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>
   refreshAuth: () => Promise<void>
 }
+
+export interface ValidationStats {
+  total_a_valider: number
+  therapeutes_en_attente: number
+  entreprises_en_attente: number
+  contenus_en_attente: number
+}
+
+export interface ModerationStats {
+  programmes_en_attente: number
+  exercices_en_attente: number
+  offres_en_attente: number
+}

@@ -7,6 +7,7 @@ import {
   PatientTherapeute,
 } from '@/types/user.types'
 
+
 export const userService = {
   // Profil handicap
   async getProfilHandicap(): Promise<ProfilHandicap> {
@@ -17,6 +18,12 @@ export const userService = {
     return apiClient.put('/api/auth/profil-handicap/', data)
   },
 
+  async getUserDetails(userId: string): Promise<any> {
+    return apiClient.get(`/api/auth/users/${userId}/details/`);
+  },
+
+  
+
   // Profil thérapeute
   async getProfilTherapeute(): Promise<ProfilTherapeute> {
     return apiClient.get('/api/auth/profil-therapeute/')
@@ -24,6 +31,10 @@ export const userService = {
 
   async updateProfilTherapeute(data: Partial<ProfilTherapeute>): Promise<ProfilTherapeute> {
     return apiClient.put('/api/auth/profil-therapeute/', data)
+  },
+
+  async getAdminStats(): Promise<any> {
+    return apiClient.get('/api/auth/admin/stats/');
   },
 
 
@@ -66,6 +77,7 @@ export const userService = {
       if (value !== undefined) queryParams.append(key, String(value))
     })
     return apiClient.get(`/api/auth/users/?${queryParams}`)
+    
   },
 
   // Gestion des utilisateurs (admin)
@@ -78,6 +90,7 @@ export const userService = {
   },
 
    deleteUser: async (id: string): Promise<void> => {
-   return apiClient.delete(`/api/users/${id}/`);
- }
+  return apiClient.delete(`/api/auth/users/${id}/`);
+}
+
 }
